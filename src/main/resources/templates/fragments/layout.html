@@ -39,6 +39,8 @@
     <link rel="stylesheet" th:href="(${basePath} ?: '') + 'css/styles.css'" href="../../static/css/styles.css"/>
     <script defer th:src="(${basePath} ?: '') + 'js/app.js'" src="../../static/js/app.js"></script>
     <script defer th:src="(${basePath} ?: '') + 'js/calendar.js'" src="../../static/js/calendar.js"></script>
+    <!--/* print-core.js phải đứng TRƯỚC print.js và print-settings.js (cùng defer nên chạy đúng thứ tự khai báo) */-->
+    <script defer th:src="(${basePath} ?: '') + 'js/print-core.js'" src="../../static/js/print-core.js"></script>
     <script defer th:src="(${basePath} ?: '') + 'js/print.js'" src="../../static/js/print.js"></script>
 </th:block>
 
@@ -145,6 +147,7 @@
             <a th:href="(${basePath} ?: '') + 'xsmb/index.html'" href="#">Miền Bắc</a>
             <a th:href="(${basePath} ?: '') + 'xsmt/index.html'" href="#">Miền Trung</a>
             <a th:href="(${basePath} ?: '') + 'xsmn/index.html'" href="#">Miền Nam</a>
+            <a th:href="(${basePath} ?: '') + 'cai-dat-in.html'" href="#">Cài đặt vé dò</a>
 <!--            <a th:href="(${basePath} ?: '') + 'index.html#dien-toan'" href="#">Điện toán</a>-->
         </nav>
     </div>

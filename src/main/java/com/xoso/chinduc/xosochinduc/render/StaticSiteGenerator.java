@@ -164,6 +164,7 @@ public class StaticSiteGenerator {
             renderDay(cal, d, common);
         }
         renderNotFound(common);
+        renderPrintSettings(common, today);
         copyStaticAssets();
 
         System.out.println("Đã tạo " + pagesWritten + " trang tĩnh cho " + HISTORY_DAYS + " ngày ("
@@ -866,6 +867,20 @@ public class StaticSiteGenerator {
         if (latestPath != null) {
             renderAndWrite(template, vars, basePathOf(latestPath), outputDir.resolve(latestPath));
         }
+    }
+
+    /** Đường dẫn trang Cài đặt vé dò (ở gốc site nên basePath = ""): mọi trang kết quả và popup in dẫn về đây. */
+    private static final String PRINT_SETTINGS_PATH = "cai-dat-in.html";
+
+    /**
+     * Trang "Cài đặt vé dò" (template cai-dat-in): tên đại lý / chân vé / kiểu trình bày / thứ tự đài, lưu trong localStorage của
+     * trình duyệt, chia sẻ bằng URL. Trang tĩnh, không phụ thuộc ngày nên chỉ sinh một lần ở gốc site. Cần {@code schedule}
+     * (cùng lịch với bảng "Lịch mở thưởng trong tuần" ở trang chủ) để biết các đài của từng thứ.
+     */
+    private void renderPrintSettings(Map<String, Object> common, LocalDate date) throws IOException {
+        Map<String, Object> vars = new HashMap<>(common);
+        vars.put("schedule", scheduleRows(date.getDayOfWeek()));
+        renderAndWrite("cai-dat-in", vars, basePathOf(PRINT_SETTINGS_PATH), outputDir.resolve(PRINT_SETTINGS_PATH));
     }
 
     /** 404.html ở gốc site — S3 + CloudFront đặt làm "error document". Giao diện không còn dẫn tới trang này trong phạm vi hỗ trợ. */

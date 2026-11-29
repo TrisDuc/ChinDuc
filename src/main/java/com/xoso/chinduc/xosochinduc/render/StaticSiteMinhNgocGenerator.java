@@ -208,6 +208,7 @@ public class StaticSiteMinhNgocGenerator {
         renderDay(cal, date, common, scope);
         if (scope == Scope.ALL) {
             renderNotFound(common);
+            renderPrintSettings(common, date);
             copyStaticAssets();
             writeRobotsTxt();
         }
@@ -929,6 +930,21 @@ public class StaticSiteMinhNgocGenerator {
         }
     }
 
+    /** Đường dẫn trang Cài đặt vé dò (ở gốc site nên basePath = ""): mọi trang kết quả và popup in dẫn về đây. */
+    private static final String PRINT_SETTINGS_PATH = "cai-dat-in.html";
+
+    /**
+     * Trang "Cài đặt vé dò" (template cai-dat-in): tên đại lý / chân vé / kiểu trình bày / thứ tự đài, lưu trong localStorage của
+     * trình duyệt, chia sẻ bằng URL. Trang tĩnh, không phụ thuộc ngày nên chỉ sinh ở Scope.ALL (gốc site), các Scope cập nhật
+     * theo giờ không đụng tới. Cần {@code schedule} (cùng lịch với bảng "Lịch mở thưởng trong tuần") để biết các đài của từng thứ.
+     * Trang đã noindex nên không in canonical (xem renderAndWrite) và không nên đưa vào sitemap.
+     */
+    private void renderPrintSettings(Map<String, Object> common, LocalDate date) throws IOException {
+        Map<String, Object> vars = new HashMap<>(common);
+        vars.put("schedule", scheduleRows(date.getDayOfWeek()));
+        renderAndWrite("cai-dat-in", vars, basePathOf(PRINT_SETTINGS_PATH), outputDir.resolve(PRINT_SETTINGS_PATH));
+    }
+
     /**
      * 404.html ở gốc site — S3 + CloudFront đặt làm "error document".
      * Luôn dùng root-relative paths vì trình duyệt có thể hiển thị trang này
@@ -943,8 +959,8 @@ public class StaticSiteMinhNgocGenerator {
         Context ctx = new Context(Locale.forLanguageTag("vi-VN"));
         vars.forEach(ctx::setVariable);
         ctx.setVariable("basePath", basePath);
-        // canonicalUrl: URL sạch của chính file này (không có ?region=…). 404.html không cần (đã noindex).
-        if (siteBaseUrl != null && !"404".equals(template)) {
+        // canonicalUrl: URL sạch của chính file này (không có ?region=…). 404.html và cai-dat-in.html không cần (đã noindex).
+        if (siteBaseUrl != null && !"404".equals(template) && !"cai-dat-in".equals(template)) {
             ctx.setVariable("canonicalUrl", SiteUrls.canonical(siteBaseUrl, outputDir.relativize(target).toString()));
         }
         String html = engine.process(template, ctx);

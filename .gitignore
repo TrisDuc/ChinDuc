@@ -106,3 +106,6 @@ desktop.ini
 *.swp
 *.bak
 *~
+
+
+/src/test/python
