@@ -5,7 +5,7 @@
    - Cấu hình (version 1): thông tin đại lý theo miền, preset từng miền × loại bản in, đảo giải Miền Bắc, thứ tự đài theo thứ.
    - localStorage (đọc / ghi / chuyển dữ liệu cũ) và mã hóa Base64URL để chia sẻ qua URL (#config=...), có kiểm tra kỹ dữ liệu đầu vào.
    - 27 preset kiểu trình bày + bộ lọc theo miền / loại bản in.
-   - Cú pháp [b] [i] xử lý an toàn (chỉ dựng bằng DOM + textContent, không bao giờ gán innerHTML).
+   - Mỗi dòng thông tin đại lý nhập tự do (chỉ là chữ thuần, dựng bằng textContent, không bao giờ gán innerHTML) kèm 1 kiểu chữ: Thường / Đậm / Nghiêng / Đậm + nghiêng.
    Tệp này chạy được cả trong Node (kiểm thử), phần dựng DOM cần trình duyệt. */
 (function (root, factory) {
   var api = factory(root);
@@ -17,7 +17,7 @@
   var CONFIG_VERSION = 1;
   var STORE_CONFIG = 'xscd.print.config';   // cấu hình mới (JSON, có version)
   var STORE_AGENT = 'xscd.print.agent';     // dữ liệu cũ {name, phone}: chỉ đọc để chuyển sang cấu hình mới
-  var MAX_LINE = 80;                        // tối đa ký tự mỗi dòng thông tin (tính cả thẻ [b] [i])
+  var MAX_LINE = 80;                        // tối đa ký tự mỗi dòng thông tin
   var MAX_SHARE_LEN = 20000;                // giới hạn độ dài dữ liệu trong URL chia sẻ
 
   /* ---------- Danh mục cố định ---------- */
@@ -94,38 +94,17 @@
   }
   function weekdayByKey(key) { return WEEKDAYS.filter(function (w) { return w.key === key; })[0] || null; }
 
-  /* ---------- Cú pháp [b] [i] ---------- */
-  /* Trả về danh sách đoạn {t, b, i}. Thẻ không khớp được bỏ qua; ký tự < > & chỉ là chữ thường vì không bao giờ đi qua innerHTML. */
-  function parseMarkup(text) {
-    var s = String(text == null ? '' : text);
-    var re = /\[(\/?)([bi])\]/gi, out = [], b = 0, i = 0, last = 0, m;
-    while ((m = re.exec(s))) {
-      if (m.index > last) out.push({ t: s.slice(last, m.index), b: b > 0, i: i > 0 });
-      var open = !m[1], k = m[2].toLowerCase();
-      if (k === 'b') b = open ? b + 1 : Math.max(0, b - 1); else i = open ? i + 1 : Math.max(0, i - 1);
-      last = re.lastIndex;
-    }
-    if (last < s.length) out.push({ t: s.slice(last), b: b > 0, i: i > 0 });
-    return out;
-  }
-  function plainText(text) { return parseMarkup(text).map(function (p) { return p.t; }).join(''); }
+  /* ---------- Kiểu chữ của từng dòng thông tin ---------- */
+  /* '' = theo kiểu mặc định của preset; 'b' đậm; 'i' nghiêng; 'bi' đậm + nghiêng. Chỉ nhận đúng 4 giá trị này. */
+  var FMTS = ['', 'b', 'i', 'bi'];
+  function cleanFmt(v) { return typeof v === 'string' && FMTS.indexOf(v) >= 0 ? v : ''; }
+  function applyFmt(node, fmt) { if (fmt) node.setAttribute('data-fmt', fmt); return node; }
 
   function el(tag, cls, text) {
     var n = win.document.createElement(tag);
     if (cls) n.className = cls;
     if (text != null) n.textContent = String(text).normalize('NFC');   // dấu tiếng Việt luôn ở dạng dựng sẵn
     return n;
-  }
-  /* Gắn nội dung có [b] [i] vào node bằng DOM thuần (textContent), không có đường nào chèn HTML. */
-  function appendMarkup(node, text) {
-    parseMarkup(text).forEach(function (p) {
-      if (!p.t) return;
-      var leaf = win.document.createTextNode(p.t.normalize ? p.t.normalize('NFC') : p.t);
-      if (p.i) { var iEl = el('i'); iEl.appendChild(leaf); leaf = iEl; }
-      if (p.b) { var bEl = el('b'); bEl.appendChild(leaf); leaf = bEl; }
-      node.appendChild(leaf);
-    });
-    return node;
   }
 
   /* ---------- Preset ----------
@@ -213,7 +192,7 @@
 
   /* ---------- Cấu hình ---------- */
   function defaultConfig() {
-    var agency = function () { return { line1: DEFAULT_AGENT.line1, line2: DEFAULT_AGENT.line2, line3: '' }; };
+    var agency = function () { return { line1: DEFAULT_AGENT.line1, line2: DEFAULT_AGENT.line2, line3: '', fmt1: '', fmt2: '', fmt3: '' }; };
     var layout = function () { return { fourA4: 'default', sixA4: 'default', oneA4: 'default' }; };
     var north = layout(); north.reversePrizeOrder = false;   // chỉ Miền Bắc có tuỳ chọn đảo thứ tự giải
     return {
@@ -253,9 +232,14 @@
 
     REGIONS.forEach(function (R) {
       var a = isObj(raw.agencyInfo) && isObj(raw.agencyInfo[R.key]) ? raw.agencyInfo[R.key] : null;
-      if (a) ['line1', 'line2', 'line3'].forEach(function (k) {
+      if (a) ['line1', 'line2', 'line3'].forEach(function (k, n) {
         if (typeof a[k] === 'string') out.agencyInfo[R.key][k] = cleanLine(a[k]);
         else if (has(a, k)) issues.push('Bỏ qua ' + k + ' của ' + R.short + ' vì sai kiểu dữ liệu.');
+        var f = 'fmt' + (n + 1);
+        if (has(a, f)) {
+          if (typeof a[f] === 'string' && FMTS.indexOf(a[f]) >= 0) out.agencyInfo[R.key][f] = a[f];
+          else issues.push('Bỏ qua kiểu chữ ' + f + ' của ' + R.short + ' vì không hợp lệ.');
+        }
       });
 
       var L = isObj(raw.printLayouts) && isObj(raw.printLayouts[R.key]) ? raw.printLayouts[R.key] : null;
@@ -459,12 +443,10 @@
 
     /* Đầu vé: dòng 1 (tên đại lý) + dòng 2 (nội dung tuỳ chọn) bên trái, ngày bên phải. Luôn một dòng, co chữ theo bề rộng. */
     var head = el('div', 'pt__head'), left = el('div', 'pt__head-l');
-    var t1 = plainText(lines.line1), t2 = plainText(lines.line2);
-    var titleEl = el('div', 'pt__title');
-    appendMarkup(titleEl, lines.line1);
+    var t1 = String(lines.line1 || ''), t2 = String(lines.line2 || '');
+    var titleEl = applyFmt(el('div', 'pt__title', t1), cleanFmt(lines.fmt1));
     titleEl.style.fontSize = fitFs(t1, o.title || 3.9, 64).toFixed(2) + 'cqw';
-    var subEl = el('div', 'pt__sub');
-    appendMarkup(subEl, lines.line2);
+    var subEl = applyFmt(el('div', 'pt__sub', t2), cleanFmt(lines.fmt2));
     subEl.style.fontSize = fitFs(t2, o.sub || 3, 64).toFixed(2) + 'cqw';
     left.appendChild(titleEl); left.appendChild(subEl);
     var right = el('div', 'pt__head-r');
@@ -503,7 +485,7 @@
         lab.classList.add('pt__lab--tall');
         var v = el('div', 'pt__vert');
         v.appendChild(el('span', null, 'Đổi số trúng tận nơi'));
-        var ph = findPhone(plainText(lines.line2)) || findPhone(plainText(lines.line1));
+        var ph = findPhone(lines.line2) || findPhone(lines.line1);
         if (ph) v.appendChild(el('span', null, ph));
         lab.appendChild(v);
       }
@@ -618,10 +600,9 @@
     t.appendChild(g);
 
     /* Chân vé: dòng 3 của thông tin đại lý; để trống thì giữ chân vé mặc định "Nguồn: <tên miền>" như trước. */
-    var footText = plainText(lines.line3) ? lines.line3 : (ctx.sourceLine || '');
-    var foot = el('div', 'pt__foot');
-    appendMarkup(foot, footText);
-    foot.style.setProperty('--foot-fs', fitFs(plainText(footText), 4, 94).toFixed(2) + 'cqw');
+    var footText = String(lines.line3 || '') ? lines.line3 : (ctx.sourceLine || '');
+    var foot = applyFmt(el('div', 'pt__foot', footText), cleanFmt(lines.fmt3));
+    foot.style.setProperty('--foot-fs', fitFs(footText, 4, 94).toFixed(2) + 'cqw');
     t.appendChild(foot);
     return t;
   }
@@ -748,7 +729,7 @@
     defaultConfig: defaultConfig, cloneConfig: cloneConfig, sanitizeConfig: sanitizeConfig, loadConfig: loadConfig, saveConfig: saveConfig,
     encodeConfig: encodeConfig, decodeConfig: decodeConfig, parseShareHash: parseShareHash,
     permutations: permutations, permLabel: permLabel, scheduleFor: scheduleFor,
-    parseMarkup: parseMarkup, plainText: plainText, appendMarkup: appendMarkup, cleanLine: cleanLine, stationKey: stationKey, fold: fold, findPhone: findPhone,
+    FMTS: FMTS, cleanFmt: cleanFmt, cleanLine: cleanLine, stationKey: stationKey, fold: fold, findPhone: findPhone,
     orderStations: orderStations, resolveSettings: resolveSettings, prepareData: prepareData,
     buildTicket: buildTicket, buildSheet: buildSheet, printSheetNode: printSheetNode, warmFonts: warmFonts, sampleData: sampleData, sourceLine: sourceLine,
     MAX_LINE: MAX_LINE

@@ -73,8 +73,8 @@
 
                 <!--/* Tab 1 — Thông tin đại lý: 3 dòng × 3 miền. Dựng bằng JS (print-settings.js) */-->
                 <div class="ps-panel" id="ps-panel-agency" role="tabpanel" aria-labelledby="ps-tab-agency" data-ps-panel="agency">
-                    <p class="ps-help">Mỗi miền có <strong>3 dòng</strong>: tên đại lý, nội dung bên dưới tên (số điện thoại, địa chỉ, lời giới thiệu… ghi tùy ý) và chân vé dò.
-                        Dùng <code>[b]chữ đậm[/b]</code> và <code>[i]chữ nghiêng[/i]</code> để định dạng.</p>
+                    <p class="ps-help">Mỗi miền có <strong>3 dòng</strong>: tên đại lý, nội dung bên dưới tên và chân vé dò. Bạn ghi tùy ý (số điện thoại, địa chỉ, lời giới thiệu…).
+                        Mỗi dòng chọn được kiểu chữ <strong>B</strong> đậm, <em>I</em> nghiêng hoặc <strong><em>BI</em></strong> đậm nghiêng; nút đang chọn sáng đỏ, bấm lại để bỏ.</p>
                     <div class="ps-cards" data-ps-agency></div>
                 </div>
 
@@ -85,7 +85,15 @@
                     <h2 class="ps-section">Thứ tự đài</h2>
                     <p class="ps-help">Chọn thứ tự các đài hiện trên vé theo từng thứ. Dấu <strong>*</strong> là thứ tự mặc định.</p>
                     <div class="ps-cards" data-ps-stations></div>
-                    <p class="ps-reset"><button type="button" class="ps-link" data-ps-reset>Đặt lại tất cả về mặc định</button></p>
+                    <p class="ps-reset">
+                        <button type="button" class="ps-link" data-ps-reset>
+                            Đặt lại tất cả về mặc định
+                        </button>
+
+                        <button type="button" class="ps-link" data-ps-restore-saved>
+                            Khôi phục trạng thái đã lưu
+                        </button>
+                    </p>
                 </div>
             </div>
 

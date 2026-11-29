@@ -90,9 +90,9 @@
 
   /* ---------- Tab 1: Thông tin đại lý (3 dòng × 3 miền) ---------- */
   var LINES = [
-    { key: 'line1', label: 'Dòng 1 · Tên đại lý', ph: 'VD: [b]ĐẠI LÝ VÉ SỐ CHÍN ĐỨC[/b]' },
-    { key: 'line2', label: 'Dòng 2 · Nội dung dưới tên đại lý', ph: 'VD: [i]Xổ số kiến thiết – Đổi số trúng tận nơi[/i]' },
-    { key: 'line3', label: 'Dòng 3 · Chân vé dò', ph: '' }
+    { key: 'line1', fmt: 'fmt1', label: 'Dòng 1 · Tên đại lý', ph: 'Nhập tùy ý, ví dụ: ĐẠI LÝ VÉ SỐ CHÍN ĐỨC' },
+    { key: 'line2', fmt: 'fmt2', label: 'Dòng 2 · Nội dung dưới tên đại lý', ph: 'Nhập tùy ý: số điện thoại, địa chỉ, lời giới thiệu…' },
+    { key: 'line3', fmt: 'fmt3', label: 'Dòng 3 · Chân vé dò', ph: '' }
   ];
 
   function buildAgency() {
@@ -106,9 +106,11 @@
         var input = h('input', { id: id, type: 'text', class: 'ps-input', maxlength: String(P.MAX_LINE), autocomplete: 'off', spellcheck: 'false',
           'data-agency': R.key, 'data-line': L.key,
           placeholder: L.key === 'line3' ? 'Để trống = giữ chân vé mặc định (' + P.sourceLine() + ')' : L.ph });
-        var fmt = h('span', { class: 'ps-fmt' },
-          h('button', { type: 'button', class: 'ps-fmt__btn', 'data-fmt': 'b', 'data-for': id, 'aria-label': 'In đậm đoạn đã chọn', title: 'In đậm' }, h('b', null, 'B')),
-          h('button', { type: 'button', class: 'ps-fmt__btn', 'data-fmt': 'i', 'data-for': id, 'aria-label': 'In nghiêng đoạn đã chọn', title: 'In nghiêng' }, h('i', null, 'I')));
+        /* 3 lựa chọn kiểu chữ cho cả dòng: Đậm · Nghiêng · Đậm + nghiêng. Nút đang chọn sáng đỏ; bấm lại để bỏ (về kiểu mặc định). */
+        var fmt = h('span', { class: 'ps-fmt', role: 'group', 'aria-label': 'Kiểu chữ ' + L.label, 'data-fmt-group': R.key + ':' + L.fmt },
+          h('button', { type: 'button', class: 'ps-fmt__btn', 'data-fmt': 'b', 'aria-pressed': 'false', 'aria-label': 'In đậm', title: 'In đậm' }, h('b', null, 'B')),
+          h('button', { type: 'button', class: 'ps-fmt__btn', 'data-fmt': 'i', 'aria-pressed': 'false', 'aria-label': 'In nghiêng', title: 'In nghiêng' }, h('i', null, 'I')),
+          h('button', { type: 'button', class: 'ps-fmt__btn', 'data-fmt': 'bi', 'aria-pressed': 'false', 'aria-label': 'In đậm và nghiêng', title: 'In đậm và nghiêng' }, h('b', null, h('i', null, 'BI'))));
         body.appendChild(h('div', { class: 'ps-field' },
           h('label', { for: id, class: 'ps-field__label' }, L.label),
           h('div', { class: 'ps-field__row' }, input, fmt)));
@@ -208,6 +210,11 @@
     $$('[data-agency]').forEach(function (i) {
       var v = cfg.agencyInfo[i.getAttribute('data-agency')][i.getAttribute('data-line')];
       if (document.activeElement !== i || i.value !== v) i.value = v;
+    });
+    $$('[data-fmt-group]').forEach(function (g) {
+      var parts = g.getAttribute('data-fmt-group').split(':'), cur = cfg.agencyInfo[parts[0]][parts[1]] || '';
+      $$('[data-fmt]', g).forEach(function (b) { var on = b.getAttribute('data-fmt') === cur; b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+      var inp = g.parentNode.querySelector('[data-agency]'); if (cur) inp.setAttribute('data-fmt', cur); else inp.removeAttribute('data-fmt');
     });
     $$('select[data-layout]').forEach(function (s) {
       var id = cfg.printLayouts[s.getAttribute('data-layout')][s.getAttribute('data-size')];
@@ -395,13 +402,26 @@
 
   root.addEventListener('click', function (e) {
     var t = e.target;
-    var fmt = t.closest && t.closest('[data-fmt]');
-    if (fmt) { insertTag(document.getElementById(fmt.getAttribute('data-for')), fmt.getAttribute('data-fmt')); return; }
+    var fmt = t.closest && t.closest('.ps-fmt__btn');
+    if (fmt) {
+      var gp = fmt.parentNode.getAttribute('data-fmt-group').split(':'), want = fmt.getAttribute('data-fmt');
+      var store = state.config.agencyInfo[gp[0]];
+      store[gp[1]] = store[gp[1]] === want ? '' : want;    // bấm lại nút đang sáng = bỏ chọn
+      focusPreview(P.regionByKey(gp[0]).code);
+      syncForm(); changed(); return;
+    }
+
+    if (t.closest && t.closest('[data-ps-restore-saved]')) {
+      if (!window.confirm('Khôi phục toàn bộ cài đặt về trạng thái đã lưu gần nhất trên trình duyệt này?')) return;
+
+      useLocal();
+      return;
+    }
 
     var all = t.closest && t.closest('[data-copy-all]');
     if (all) {
       var from = state.config.agencyInfo[all.getAttribute('data-copy-all')];
-      P.REGIONS.forEach(function (R) { state.config.agencyInfo[R.key] = { line1: from.line1, line2: from.line2, line3: from.line3 }; });
+      P.REGIONS.forEach(function (R) { state.config.agencyInfo[R.key] = { line1: from.line1, line2: from.line2, line3: from.line3, fmt1: from.fmt1, fmt2: from.fmt2, fmt3: from.fmt3 }; });
       syncForm(); changed(); toast('Đã dùng nội dung này cho cả 3 miền.'); return;
     }
     var eye = t.closest && t.closest('[data-view]');
@@ -422,18 +442,6 @@
       syncForm(); changed(); toast('Đã đặt lại về mặc định. Bấm Lưu cấu hình để áp dụng.');
     }
   });
-
-  function insertTag(input, tag) {
-    if (!input) return;
-    var s = input.selectionStart == null ? input.value.length : input.selectionStart, e = input.selectionEnd == null ? s : input.selectionEnd;
-    var open = '[' + tag + ']', close = '[/' + tag + ']';
-    var v = input.value;
-    input.value = v.slice(0, s) + open + v.slice(s, e) + close + v.slice(e);
-    var caret = s === e ? s + open.length : e + open.length + close.length;
-    input.focus();
-    input.setSelectionRange(caret, caret);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  }
 
   /* ---------- Lưu ---------- */
   function clearHash() {
