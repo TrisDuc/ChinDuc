@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<!--
+  Bộ chọn ngày xem kết quả: lịch tháng cố định bên cạnh (calendar) + popup chọn ngày nhỏ gọn (datePopup).
+  Toàn bộ logic nằm trong static/js/calendar.js.
+
+  Site xuất bản dạng HTML tĩnh, mỗi trang được sinh ở một thời điểm nên min/max trong trang chỉ là cửa sổ điều hướng lúc sinh
+  trang (cũ dần). Lịch KHÔNG dùng chúng để khoá ngày: cho chọn tự do từ data-floor (mặc định 2000-01-01) đến hôm nay theo giờ
+  Việt Nam; chỉ ngày tương lai bị khoá. Ngày chưa có file thì CloudFront trả trang 404 riêng. Với trang một đài, ngày được bấm
+  luôn được quy về kỳ mở thưởng của đài đó TRONG CÙNG TUẦN (T2–CN) — xem calendar.js.
+
+  Model attribute `calendar` (Map): slug (thư mục tiền tố, ví dụ 'xsmn/can-tho'), selected, min, max (yyyy-MM-dd),
+  latestPath (trang mới nhất, tính từ gốc site), open (tuỳ chọn: các ngày đài mở thưởng, phân cách bằng dấu phẩy),
+  noun (tuỳ chọn: từ gọi thay cho "đài" trong chú thích, ví dụ "game" ở trang điện toán).
+
+  Hai khối: calendar() đặt trong cột bên (ẩn ở máy tính bảng/điện thoại bằng CSS), datePopup() đặt MỘT lần ở cấp trang
+  — ngoài cột bên — để nút chọn ngày ở thanh tuần vẫn mở được popup khi lịch cố định bị ẩn.
+-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"/><title>Fragments — không mở trực tiếp</title></head>
+<body>
+
+<section th:fragment="calendar(slug)" class="cal" data-cal hidden aria-label="Chọn ngày xem kết quả"
+         th:data-slug="${slug}" th:data-base="${basePath} ?: ''"
+         th:data-selected="${calendar.selected}" th:data-min="${calendar.min}" th:data-max="${calendar.max}"
+         th:data-latest="${calendar.latestPath}" th:data-open="${calendar.open}">
+    <p class="cal__scope" th:if="${calendar.label != null}" th:text="|Lịch ${calendar.label}|">Lịch Miền Nam</p>
+    <div class="cal__bar">
+        <button type="button" class="cal__nav" data-cal-prev aria-label="Tháng trước"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <h2 class="cal__title" data-cal-title aria-live="polite">Lịch kết quả</h2>
+        <button type="button" class="cal__nav" data-cal-next aria-label="Tháng sau"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="cal__nav cal__open" data-cal-open aria-haspopup="dialog" aria-label="Mở lịch chọn nhanh năm, tháng, ngày" title="Chọn nhanh năm, tháng, ngày"><svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 8.5h14M7 2.5v3M13 2.5v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    </div>
+    <div data-cal-body></div>
+    <p class="cal__legend" th:if="${calendar.open != null}">
+        <span class="cal__legend-dot" aria-hidden="true"></span> Ngày <th:block th:text="${calendar.noun != null} ? ${calendar.noun} : 'đài'">đài</th:block> mở thưởng. Bấm ngày khác sẽ chuyển tới kỳ mở thưởng của <th:block th:text="${calendar.noun != null} ? ${calendar.noun} : 'đài'">đài</th:block> trong cùng tuần.
+    </p>
+</section>
+
+<!--/* <dialog> gốc: tự khoá focus, đóng bằng Esc. calendar.js đặt vị trí ngay dưới nút vừa bấm (máy tính) hoặc trượt từ đáy (điện thoại). */-->
+<dialog th:fragment="datePopup()" class="cal-pop" data-cal-pop aria-labelledby="cal-pop-title">
+    <div class="cal-pop__box">
+        <h2 id="cal-pop-title" class="sr-only">Chọn ngày xem kết quả</h2>
+        <div class="cal-pop__head">
+            <button type="button" class="cal-pop__arrow" data-pop-prev aria-label="Tháng trước"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M12.5 4 6.5 10l6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+            <select class="cal-pop__select" data-pop-month aria-label="Tháng"></select>
+            <select class="cal-pop__select" data-pop-year aria-label="Năm"></select>
+            <button type="button" class="cal-pop__arrow" data-pop-next aria-label="Tháng sau"><svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m7.5 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        </div>
+        <div data-pop-days></div>
+        <p class="cal-pop__note" data-pop-note hidden></p>
+        <div class="cal-pop__foot">
+            <button type="button" class="cal-pop__btn" data-cal-today>Hôm nay</button>
+            <button type="button" class="cal-pop__btn cal-pop__btn--primary" data-cal-close>Xong</button>
+        </div>
+    </div>
+</dialog>
+
+</body>
+</html>

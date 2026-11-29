@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead(|XSMB - Kết quả xổ số miền Bắc ngày ${drawDateDisplay} – Xổ Số Chín Đức|, |Kết quả xổ số miền Bắc (XSMB) ngày ${drawDateDisplay} (${weekdayDisplay}): giải đặc biệt, giải nhất đến giải bảy.|)}"></th:block>
+</head>
+<body class="page-region">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('MB')}"></header>
+
+<main id="main" class="container page">
+
+    <div th:replace="~{fragments/layout :: demoBanner()}"></div>
+
+    <section class="page-head" aria-labelledby="region-title">
+        <h1 class="page-head__title" id="region-title">Kết quả xổ số miền Bắc</h1>
+        <p class="page-head__date">
+            <time th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Năm, 22/10/2026</time>
+        </p>
+    </section>
+
+    <th:block th:replace="~{fragments/layout :: checkform()}"></th:block>
+
+    <div class="results-layout">
+        <div class="results-sidebar">
+            <!--/* Cột trái: lịch ở trên, danh sách đài ngay bên dưới */-->
+            <th:block th:replace="~{fragments/calendar :: calendar('xsmb')}"></th:block>
+            <th:block th:replace="~{fragments/navigation :: stationPicker(${picker})}"></th:block>
+        </div>
+
+        <div class="results-content">
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía trên bảng kết quả')}"></th:block>
+
+            <!--/* Đúng một bảng: kết quả của ngày đang xem (không lấy ngày khác thay thế) */-->
+            <div class="results">
+                <th:block th:each="c : ${cards}">
+                    <th:block th:replace="~{fragments/results :: mbCard(${c}, false)}"></th:block>
+                </th:block>
+                <p class="empty" th:if="${#lists.isEmpty(cards)}">Chưa có dữ liệu kết quả miền Bắc cho ngày này.</p>
+            </div>
+
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía dưới bảng kết quả')}"></th:block>
+        </div>
+    </div>
+
+    <th:block th:replace="~{fragments/calendar :: datePopup()}"></th:block>
+
+    <section class="panel notes" aria-labelledby="notes-title">
+        <h2 class="panel__title" id="notes-title">Ghi chú</h2>
+        <ul class="notes__list">
+            <li>Miền Bắc mở thưởng một đài mỗi ngày; đài phát hành thay đổi theo thứ trong tuần.</li>
+            <li>Trang tổng hợp gồm tối đa bốn kỳ quay gần nhất, kỳ mới nhất ở trên cùng; chỉ tính những ngày có kỳ quay thực tế.</li>
+            <li>Chạm <strong>Bảng loto</strong> bên dưới bảng kết quả để xem đầu – đuôi hai số cuối của mọi giải.</li>
+            <li th:if="${sourceUrl != null and !#strings.isEmpty(sourceUrl)}">
+                Nguồn đối chiếu: <a th:href="${sourceUrl}" target="_blank" rel="noopener noreferrer">xem nguồn</a>
+            </li>
+        </ul>
+    </section>
+
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

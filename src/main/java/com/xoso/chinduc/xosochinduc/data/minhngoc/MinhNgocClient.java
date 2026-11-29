@@ -1,0 +1,140 @@
+package com.xoso.chinduc.xosochinduc.data.minhngoc;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
+
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Objects;
+
+/**
+ * Client HTTP thuần lấy raw response (JavaScript chứa HTML kết quả) từ Minh Ngọc.
+ *
+ * <p>Không thực thi JavaScript. Chỉ GET và trả về thân response dạng String để
+ * {@link MinhNgocLotteryParser} phân tích.
+ *
+ * <p>Endpoint đã xác minh:
+ * <ul>
+ *   <li>Miền Bắc (ngày mới nhất): {@code /getkqxs/mien-bac.js}</li>
+ *   <li>Miền Bắc theo ngày: {@code /getkqxs/mien-bac/dd-MM-yyyy.js}</li>
+ *   <li>Từng đài: {@code /getkqxs/{slug}.js} hoặc {@code /getkqxs/{slug}/dd-MM-yyyy.js}</li>
+ * </ul>
+ *
+ * <p>Region-level {@code mien-trung.js} / {@code mien-nam.js} không chứa bảng kết quả
+ * (chỉ UI select). Phải gọi từng đài theo lịch trong {@link com.xoso.chinduc.xosochinduc.schedule.WeekdayStationSchedule}.
+ */
+public final class MinhNgocClient implements MinhNgocSource {
+
+    public static final String DEFAULT_BASE_URL = "https://www.minhngoc.net.vn";
+
+    private static final DateTimeFormatter DATE_PATH = DateTimeFormatter.ofPattern("dd-MM-yyyy");
+
+    private final RestClient http;
+    private final String baseUrl;
+
+    public MinhNgocClient() {
+        this(DEFAULT_BASE_URL, 15_000);
+    }
+
+    public MinhNgocClient(String baseUrl, int timeoutMillis) {
+        this.baseUrl = stripTrailingSlash(Objects.requireNonNull(baseUrl, "baseUrl"));
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(timeoutMillis);
+        factory.setReadTimeout(timeoutMillis);
+
+        this.http = RestClient.builder()
+                .baseUrl(this.baseUrl)
+                .requestFactory(factory)
+                .defaultHeader("Accept", "text/html,application/javascript,text/javascript,*/*")
+                .defaultHeader("User-Agent", "XoSoChinDuc/1.0 (static-site; +https://xosochinduc.local)")
+                .build();
+    }
+
+    /** Đường dẫn endpoint miền Bắc; date null = ngày mới nhất. Dùng chung cho request và log. */
+    public static String mienBacPath(LocalDate date) {
+        return date == null ? "/getkqxs/mien-bac.js" : "/getkqxs/mien-bac/" + date.format(DATE_PATH) + ".js";
+    }
+
+    /** Đường dẫn endpoint một đài; date null = ngày mới nhất. Dùng chung cho request và log. */
+    public static String stationPath(String slug, LocalDate date) {
+        Objects.requireNonNull(slug, "slug");
+        if (slug.isBlank()) {
+            throw new IllegalArgumentException("slug rỗng");
+        }
+        return date == null ? "/getkqxs/" + slug + ".js" : "/getkqxs/" + slug + "/" + date.format(DATE_PATH) + ".js";
+    }
+
+    /**
+     * Lấy script kết quả miền Bắc (ngày mới nhất hoặc ngày chỉ định).
+     *
+     * @param date null = ngày mới nhất (endpoint không có ngày)
+     */
+    @Override
+    public String fetchMienBac(LocalDate date) {
+        return get(mienBacPath(date));
+    }
+
+    /**
+     * Lấy script kết quả của một đài theo slug Minh Ngọc.
+     *
+     * @param slug ví dụ {@code "da-nang"}, {@code "tp-hcm"}, {@code "thua-thien-hue"}
+     * @param date null = ngày mới nhất
+     */
+    @Override
+    public String fetchStation(String slug, LocalDate date) {
+        return get(stationPath(slug, date));
+    }
+
+    /**
+     * GET path và trả về body. Ném {@link MinhNgocClientException} khi lỗi HTTP hoặc mạng.
+     */
+    public String get(String path) {
+        try {
+            ResponseEntity<String> response = http.get()
+                    .uri(path)
+                    .retrieve()
+                    .toEntity(String.class);
+
+            String body = response.getBody();
+            if (body == null || body.isBlank()) {
+                throw new MinhNgocClientException(
+                        "Response rỗng cho " + path, response.getStatusCode().value());
+            }
+            return body;
+        } catch (RestClientResponseException e) {
+            int status = e.getStatusCode().value();
+            String msg = switch (status) {
+                case 404 -> "404 — không tìm thấy " + path;
+                case 429 -> "429 — rate limit từ Minh Ngọc" + retryAfterSuffix(e);
+                case 500, 502, 503, 504 -> status + " — lỗi máy chủ Minh Ngọc khi gọi " + path;
+                default -> status + " — lỗi HTTP khi gọi " + path;
+            };
+            throw new MinhNgocClientException(msg, status, e);
+        } catch (RestClientException e) {
+            throw new MinhNgocClientException(
+                    "Không kết nối được Minh Ngọc (" + path + "): " + e.getMessage(), 0, e);
+        }
+    }
+
+    private static String retryAfterSuffix(RestClientResponseException e) {
+        if (e.getResponseHeaders() == null) {
+            return "";
+        }
+        String retryAfter = e.getResponseHeaders().getFirst("Retry-After");
+        return retryAfter == null ? "" : " (Retry-After: " + retryAfter + ")";
+    }
+
+    private static String stripTrailingSlash(String url) {
+        if (url.endsWith("/")) {
+            return url.substring(0, url.length() - 1);
+        }
+        return url;
+    }
+
+    public String getBaseUrl() {
+        return baseUrl;
+    }
+}

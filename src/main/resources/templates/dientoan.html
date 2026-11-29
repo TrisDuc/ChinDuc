@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<!--
+  Trang kết quả của MỘT game điện toán: dien-toan/<slug-game>/yyyy/MM/dd/index.html (và bản "mới nhất" dien-toan/<slug-game>/index.html).
+  Gồm các kỳ quay của game trong 7 ngày kết thúc ở ngày đang xem. Dữ liệu: game{name,slug,daysLabel,fromDisplay,toDisplay,homePath},
+  days[] (xem dienToanHistory trong fragments/results.html), picker, weekNav, calendar (noun = "game").
+  Không có ô dò vé: dò vé điện toán theo bộ số, khác cách dò vé xổ số kiến thiết.
+-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead(|Kết quả xổ số điện toán ${game.name} 7 ngày đến ${drawDateDisplay} – Xổ Số Chín Đức|, |Kết quả xổ số điện toán ${game.name} trong 7 ngày kết thúc ngày ${drawDateDisplay} (${weekdayDisplay}); mở thưởng ${game.daysLabel}.|)}"></th:block>
+</head>
+<body class="page-region page-dientoan">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('DT')}"></header>
+
+<main id="main" class="container page">
+
+    <div th:replace="~{fragments/layout :: demoBanner()}"></div>
+
+    <section class="page-head" aria-labelledby="region-title">
+        <h1 class="page-head__title" id="region-title" th:text="|Kết quả xổ số điện toán ${game.name}|">Kết quả xổ số điện toán Mega 6/45</h1>
+        <p class="page-head__date">
+            <time th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Chủ Nhật, 01/11/2026</time>
+            <span th:text="'· ' + ${game.daysLabel}">· Thứ 4, 6, Chủ nhật</span>
+        </p>
+    </section>
+
+    <div class="results-layout">
+        <div class="results-sidebar">
+            <!--/* Cột trái: lịch ở trên, danh sách đài (có nhóm Điện Toán) ngay bên dưới */-->
+            <th:block th:replace="~{fragments/calendar :: calendar(${calendar.slug})}"></th:block>
+            <th:block th:replace="~{fragments/navigation :: stationPicker(${picker})}"></th:block>
+        </div>
+
+        <div class="results-content">
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía trên bảng kết quả')}"></th:block>
+
+            <div class="results">
+                <th:block th:replace="~{fragments/results :: dienToanHistory(${game}, ${days})}"></th:block>
+            </div>
+
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía dưới bảng kết quả')}"></th:block>
+        </div>
+    </div>
+
+    <th:block th:replace="~{fragments/calendar :: datePopup()}"></th:block>
+
+    <section class="panel notes" aria-labelledby="notes-title">
+        <h2 class="panel__title" id="notes-title">Ghi chú</h2>
+        <ul class="notes__list">
+            <li>Trang gồm các kỳ quay của <strong th:text="${game.name}">game</strong> trong 7 ngày kết thúc ở ngày đang xem (<span th:text="|${game.fromDisplay} – ${game.toDisplay}|">26/10/2026 – 01/11/2026</span>); chỉ tính những ngày có kỳ quay.</li>
+            <li>Các nút tuần chuyển thẳng tới kỳ mở thưởng sớm hơn hoặc muộn hơn 1 hay 2 tuần; hết phạm vi lưu trữ thì dừng ở kỳ cũ nhất hoặc mới nhất.</li>
+            <li>Chọn một ngày bất kỳ trên lịch: trang sẽ mở kỳ của game trong cùng tuần (T2 – Chủ nhật), hoặc kỳ gần nhất nếu tuần đó chưa có.</li>
+            <li><a th:href="(${basePath} ?: '') + ${game.homePath}" href="#">Xem kết quả điện toán cùng ngày trên trang chủ</a></li>
+            <li th:if="${sourceUrl != null and !#strings.isEmpty(sourceUrl)}">
+                Nguồn đối chiếu: <a th:href="${sourceUrl}" target="_blank" rel="noopener noreferrer">xem nguồn</a>
+            </li>
+        </ul>
+    </section>
+
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

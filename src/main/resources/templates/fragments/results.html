@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<!--
+  Các khối hiển thị kết quả, dùng chung cho trang chủ và 3 trang miền.
+
+  Hợp đồng dữ liệu (JavaBean có getter, hoặc Map đều được; tránh ?. và projection để chạy được cả OGNL lẫn SpEL):
+    mb  : { code, status, updatedAtDisplay, issuer?, seriesCodes?[], prizes[{code,name,numbers[]}] }
+    mt/mn: { code, status, updatedAtDisplay, stations[{name,code?,ticketCode?}],
+             prizeRows[{code,name,resultsByStation[[...] mỗi đài một danh sách]}] }
+  Khi một trang có NHIỀU thẻ cùng loại (trang một đài: ngày đang xem + 3 tuần trước), mỗi view-model mang
+  thêm drawDateDisplay, weekdayDisplay, idAttr; thẻ một đài (stationCard) còn có title, dateShort, regionTitle, regionPath?,
+  stationCode?, ticketCode?. Thiếu các trường này thì thẻ dùng biến cấp trang (drawDateDisplay, weekdayDisplay).
+  code giải: DB, G1..G8. Thứ tự hàng trong prizeRows: Đặc biệt đầu tiên; thẻ MT/MN tự đảo ngược khi hiển thị (G8 → Đặc biệt), thẻ MB giữ nguyên.
+  Số trúng luôn là String để giữ số 0 đứng đầu.
+-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"/><title>Fragments — không mở trực tiếp</title></head>
+<body>
+
+<!--/* ============ Nhãn trạng thái ============ */-->
+<span th:fragment="statusPill(status)" class="status-pill"
+      th:classappend="${status == 'COMPLETED'} ? 'status-pill--done' : (${status == 'PENDING'} ? 'status-pill--pending' : 'status-pill--unknown')"
+      th:text="${status == 'COMPLETED'} ? 'Đã có kết quả' : (${status == 'PENDING'} ? 'Đang cập nhật' : 'Chưa có dữ liệu')">Đã có kết quả</span>
+
+<!--/* ============ Thẻ kết quả MIỀN BẮC ============
+     r: đối tượng mb;  linked: true nếu tiêu đề là liên kết (dùng ở trang chủ) — dẫn về index.html?region=MB để miền này đứng đầu */-->
+<article th:fragment="mbCard(r, linked)" class="rcard" id="mb" th:id="${r.idAttr != null} ? ${r.idAttr} : 'mb'"
+         data-region="MB" data-name="Miền Bắc"
+         th:data-check-label="${r.dateShort != null} ? |Miền Bắc · ${r.dateShort}| : null">
+    <header class="rcard__head">
+        <div class="rcard__heading">
+            <h2 class="rcard__title">
+                <a th:if="${linked}" th:href="(${basePath} ?: '') + 'index.html?region=MB'" href="#">Miền Bắc</a>
+                <th:block th:unless="${linked}">Miền Bắc</th:block>
+            </h2>
+            <p class="rcard__sub">
+                <span th:text="${r.weekdayDisplay != null ? r.weekdayDisplay : weekdayDisplay} + ', ' + ${r.drawDateDisplay != null ? r.drawDateDisplay : drawDateDisplay}">Thứ Năm, 22/10/2026</span>
+                <span th:if="${r.issuer != null}" th:text="'· Đài ' + ${r.issuer}">· Đài Hà Nội</span>
+            </p>
+        </div>
+        <div class="rcard__state">
+            <th:block th:replace="~{fragments/results :: statusPill(${r.status})}"></th:block>
+            <p class="rcard__updated" th:if="${r.updatedAtDisplay != null}">
+                Cập nhật <time th:text="${r.updatedAtDisplay}">22/10/2026 18:35</time>
+            </p>
+        </div>
+    </header>
+
+    <div class="rcard__tools" data-tools hidden>
+        <span class="rcard__tools-label">Hiển thị</span>
+        <div class="rcard__tools-actions">
+            <div class="seg" role="group" aria-label="Số chữ số hiển thị">
+                <button type="button" class="seg__btn is-on" data-view="0" aria-pressed="true">Đầy đủ</button>
+                <button type="button" class="seg__btn" data-view="2" aria-pressed="false">2 số cuối</button>
+                <button type="button" class="seg__btn" data-view="3" aria-pressed="false">3 số cuối</button>
+            </div>
+            <button type="button" class="btn-print" data-print aria-haspopup="dialog">
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 7V3h9v4M5.5 14H3.5v-5.5h13V14h-2M5.5 11.5h9V17h-9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                In vé dò
+            </button>
+        </div>
+    </div>
+
+    <p class="empty" th:if="${r.prizes == null or #lists.isEmpty(r.prizes)}">
+        Chưa có dữ liệu kết quả cho ngày này.
+    </p>
+
+    <th:block th:if="${r.prizes != null and !#lists.isEmpty(r.prizes)}">
+        <!--/* Giải đặc biệt: số cần nhìn đầu tiên */-->
+        <div class="special" th:each="p : ${r.prizes}" th:if="${p.code == 'DB'}">
+            <p class="special__label">Giải đặc biệt</p>
+            <p class="special__num" th:if="${p.numbers != null and !#lists.isEmpty(p.numbers)}"
+               th:text="${p.numbers[0]}">25814</p>
+            <p class="special__num special__num--empty"
+               th:if="${p.numbers == null or #lists.isEmpty(p.numbers)}"><th:block th:replace="~{fragments/results :: waiting('Đang cập nhật', 'md')}"></th:block></p>
+            <div class="series" th:if="${r.seriesCodes != null and !#lists.isEmpty(r.seriesCodes)}">
+                <span class="series__label">Ký hiệu trúng</span>
+                <ul class="series__list">
+                    <li th:each="c : ${r.seriesCodes}" th:text="${c}">11KC</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="table-wrap">
+            <table class="rt rt--mb">
+                <caption class="sr-only" th:text="|Bảng kết quả xổ số miền Bắc ngày ${r.drawDateDisplay != null ? r.drawDateDisplay : drawDateDisplay}|">Bảng kết quả xổ số miền Bắc</caption>
+                <tbody>
+                <tr th:each="p : ${r.prizes}" th:classappend="${p.code == 'DB'} ? 'is-special'"
+                    th:data-prize="${p.code}">
+                    <th scope="row">
+                        <span class="lbl-long" th:text="${p.name}">Giải nhất</span>
+                        <span class="lbl-short" aria-hidden="true" th:text="${p.code == 'DB' ? 'ĐB' : p.code}">G1</span>
+                    </th>
+                    <td>
+                        <ul class="nums" th:if="${p.numbers != null and !#lists.isEmpty(p.numbers)}">
+                            <li class="n" th:each="n : ${p.numbers}" th:text="${n}" th:data-n="${n}">12613</li>
+                        </ul>
+                        <th:block th:if="${p.numbers == null or #lists.isEmpty(p.numbers)}"><th:block th:replace="~{fragments/results :: waiting('Đang cập nhật', 'sm')}"></th:block></th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <details class="loto" data-loto hidden>
+            <summary>Bảng loto (đầu – đuôi)</summary>
+            <div class="loto__body" data-loto-body></div>
+        </details>
+    </th:block>
+</article>
+
+<!--/* ============ Thẻ kết quả MIỀN TRUNG / MIỀN NAM (nhiều đài) ============
+     r: mt hoặc mn;  code: 'MT'|'MN';  slug: 'xsmt'|'xsmn' (hiện không còn dùng cho liên kết, giữ để không đổi chữ ký fragment);  title: 'Miền Trung'|'Miền Nam';  linked: như trên (liên kết = index.html?region=<code>) */-->
+<article th:fragment="multiCard(r, code, slug, title, linked)" class="rcard"
+         th:id="${r.idAttr != null} ? ${r.idAttr} : ${#strings.toLowerCase(code)}"
+         th:data-region="${code}" th:data-name="${title}"
+         th:data-check-label="${r.dateShort != null} ? |${title} · ${r.dateShort}| : null">
+    <header class="rcard__head">
+        <div class="rcard__heading">
+            <h2 class="rcard__title">
+                <a th:if="${linked}" th:href="(${basePath} ?: '') + 'index.html?region=' + ${code}" href="#" th:text="${title}">Miền Trung</a>
+                <th:block th:unless="${linked}" th:text="${title}">Miền Trung</th:block>
+            </h2>
+            <p class="rcard__sub">
+                <span th:text="${r.weekdayDisplay != null ? r.weekdayDisplay : weekdayDisplay} + ', ' + ${r.drawDateDisplay != null ? r.drawDateDisplay : drawDateDisplay}">Thứ Năm, 22/10/2026</span>
+                <span th:if="${r.stations != null and !#lists.isEmpty(r.stations)}"
+                      th:text="'· ' + ${#lists.size(r.stations)} + ' đài'">· 3 đài</span>
+            </p>
+        </div>
+        <div class="rcard__state">
+            <th:block th:replace="~{fragments/results :: statusPill(${r.status})}"></th:block>
+            <p class="rcard__updated" th:if="${r.updatedAtDisplay != null}">
+                Cập nhật <time th:text="${r.updatedAtDisplay}">22/10/2026 17:35</time>
+            </p>
+        </div>
+    </header>
+
+    <div class="rcard__tools" data-tools hidden>
+        <span class="rcard__tools-label">Hiển thị</span>
+        <div class="rcard__tools-actions">
+            <div class="seg" role="group" aria-label="Số chữ số hiển thị">
+                <button type="button" class="seg__btn is-on" data-view="0" aria-pressed="true">Đầy đủ</button>
+                <button type="button" class="seg__btn" data-view="2" aria-pressed="false">2 số cuối</button>
+                <button type="button" class="seg__btn" data-view="3" aria-pressed="false">3 số cuối</button>
+            </div>
+            <button type="button" class="btn-print" data-print aria-haspopup="dialog">
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 7V3h9v4M5.5 14H3.5v-5.5h13V14h-2M5.5 11.5h9V17h-9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                In vé dò
+            </button>
+        </div>
+    </div>
+
+    <p class="empty" th:if="${r.stations == null or #lists.isEmpty(r.stations)}">
+        Chưa có dữ liệu đài mở thưởng cho ngày này.
+    </p>
+    <p class="empty empty--wait"
+       th:if="${r.stations != null and !#lists.isEmpty(r.stations) and (r.prizeRows == null or #lists.isEmpty(r.prizeRows))}">
+        <th:block th:replace="~{fragments/results :: waiting('Đang chờ kết quả', 'lg')}"></th:block>
+        Đã xác định đài mở thưởng, đang chờ kết quả:
+        <strong><span th:each="s, st : ${r.stations}" th:text="${s.name} + (${st.last} ? '' : ', ')">Bình Định, </span></strong>
+    </p>
+
+    <th:block th:if="${r.stations != null and !#lists.isEmpty(r.stations) and r.prizeRows != null and !#lists.isEmpty(r.prizeRows)}">
+        <!--/* Giải đặc biệt của từng đài */-->
+        <div class="special special--multi">
+            <p class="special__label">Giải đặc biệt</p>
+            <ul class="special__grid" th:each="row : ${r.prizeRows}" th:if="${row.code == 'DB'}">
+                <li th:each="nums, st : ${row.resultsByStation}">
+                    <span class="special__station" th:text="${r.stations[st.index].name}">Bình Định</span>
+                    <span class="special__num" th:if="${nums != null and !#lists.isEmpty(nums)}"
+                          th:text="${nums[0]}">123456</span>
+                    <span class="special__num special__num--empty"
+                          th:if="${nums == null or #lists.isEmpty(nums)}">—</span>
+                </li>
+            </ul>
+        </div>
+
+        <!--/* Số cột đài do danh sách "stations" quyết định (2, 3, 4…) — không phải sửa HTML khi số đài đổi. */-->
+        <div class="table-wrap" tabindex="0" role="region" th:attr="aria-label=|Bảng kết quả ${title}, vuốt ngang để xem đủ các đài|">
+            <table class="rt rt--multi">
+                <caption class="sr-only" th:text="|Bảng kết quả xổ số ${#strings.replace(title, 'Miền', 'miền')} ngày ${r.drawDateDisplay != null ? r.drawDateDisplay : drawDateDisplay}|">Bảng kết quả</caption>
+                <thead>
+                <tr>
+                    <th scope="col" class="corner">Giải</th>
+                    <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-name="${s.name}">
+                        <span class="st-name" th:text="${s.name}">Bình Định</span>
+                        <small class="st-code" th:if="${s.code != null}"
+                               th:text="${s.ticketCode != null} ? ${s.code} + ' · ' + ${s.ticketCode} : ${s.code}">XSBDI</small>
+                    </th>
+                </tr>
+                </thead>
+                <tbody>
+                <!--/* Miền Trung/Nam: hiển thị từ G8 xuống Đặc biệt (đảo ngược danh sách prizeRows, nguồn dữ liệu vẫn để Đặc biệt đầu tiên) */-->
+                <tr th:each="i : ${#numbers.sequence(#lists.size(r.prizeRows) - 1, 0, -1)}" th:with="row=${r.prizeRows[i]}"
+                    th:classappend="${row.code == 'DB'} ? 'is-special'" th:data-prize="${row.code}">
+                    <th scope="row">
+                        <span class="lbl-long" th:text="${row.name}">Giải nhất</span>
+                        <span class="lbl-short" aria-hidden="true" th:text="${row.code == 'DB' ? 'ĐB' : row.code}">G1</span>
+                    </th>
+                    <!--/* resultsByStation có đúng một phần tử cho mỗi đài, cùng thứ tự với stations. */-->
+                    <td th:each="nums, st : ${row.resultsByStation}" th:data-col="${st.index}">
+                        <ul class="nums nums--col" th:if="${nums != null and !#lists.isEmpty(nums)}">
+                            <li class="n" th:each="n : ${nums}" th:text="${n}" th:data-n="${n}">123456</li>
+                        </ul>
+                        <th:block th:if="${nums == null or #lists.isEmpty(nums)}"><th:block th:replace="~{fragments/results :: waiting('Đang cập nhật', 'sm')}"></th:block></th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <details class="loto" data-loto hidden>
+            <summary>Bảng loto (đầu – đuôi)</summary>
+            <div class="loto__body" data-loto-body></div>
+        </details>
+    </th:block>
+</article>
+
+<!--/* ============ Thẻ kết quả MỘT ĐÀI trong MỘT ngày (trang xsmt|xsmn/<đài>/yyyy/MM/dd) ============
+     r: view-model một đài (stations có đúng 1 phần tử) kèm các trường riêng của thẻ — xem hợp đồng ở đầu file.
+     Cấu trúc bảng GIỐNG HỆT multiCard (thead th[data-col], tbody tr[data-prize], td[data-col], .n[data-n], .rcard__sub, data-region,
+     data-name, [data-print]) vì print.js và app.js đọc đúng các selector đó. Bảng loto mở sẵn, xếp cạnh bảng giải ở màn hình rộng. */-->
+<article th:fragment="stationCard(r)" class="rcard rcard--station" th:id="${r.idAttr}"
+         th:data-region="${r.code}" th:data-name="${r.title}" th:data-check-label="|${r.title} · ${r.dateShort}|">
+    <header class="rcard__head">
+        <div class="rcard__heading">
+            <h2 class="rcard__title" th:text="|Kết quả xổ số ${r.title}|">Kết quả xổ số Cần Thơ</h2>
+            <p class="rcard__sub">
+                <span th:text="${r.weekdayDisplay} + ', ' + ${r.drawDateDisplay}">Thứ Tư, 21/10/2026</span>
+                <span th:if="${r.stationCode != null}"
+                      th:text="'· ' + ${r.stationCode} + (${r.ticketCode != null} ? ' · Loại vé ' + ${r.ticketCode} : '')">· XSCT · Loại vé K3T10</span>
+            </p>
+        </div>
+        <div class="rcard__state">
+            <th:block th:replace="~{fragments/results :: statusPill(${r.status})}"></th:block>
+            <p class="rcard__updated" th:if="${r.updatedAtDisplay != null}">
+                Cập nhật <time th:text="${r.updatedAtDisplay}">21/10/2026 16:35</time>
+            </p>
+            <a class="rcard__more" th:if="${r.regionPath != null}" th:href="(${basePath} ?: '') + ${r.regionPath}" href="#"
+               th:text="|Xem bảng ${#strings.replace(r.regionTitle, 'Miền', 'miền')}|">Xem bảng miền Nam</a>
+        </div>
+    </header>
+
+    <div class="rcard__tools" data-tools hidden>
+        <span class="rcard__tools-label">Hiển thị</span>
+        <div class="rcard__tools-actions">
+            <div class="seg" role="group" aria-label="Số chữ số hiển thị">
+                <button type="button" class="seg__btn is-on" data-view="0" aria-pressed="true">Đầy đủ</button>
+                <button type="button" class="seg__btn" data-view="2" aria-pressed="false">2 số cuối</button>
+                <button type="button" class="seg__btn" data-view="3" aria-pressed="false">3 số cuối</button>
+            </div>
+            <button type="button" class="btn-print" data-print aria-haspopup="dialog">
+                <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 7V3h9v4M5.5 14H3.5v-5.5h13V14h-2M5.5 11.5h9V17h-9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                In vé dò
+            </button>
+        </div>
+    </div>
+
+    <p class="empty empty--wait" th:if="${r.prizeRows == null or #lists.isEmpty(r.prizeRows)}">
+        <th:block th:replace="~{fragments/results :: waiting('Đang chờ kết quả', 'lg')}"></th:block>
+        Đang chờ kết quả của <strong th:text="${r.title}">Cần Thơ</strong>.
+    </p>
+
+    <div class="rcard__body" th:if="${r.prizeRows != null and !#lists.isEmpty(r.prizeRows)}">
+        <div class="table-wrap" tabindex="0" role="region" th:attr="aria-label=|Bảng kết quả xổ số ${r.title} ngày ${r.drawDateDisplay}|">
+            <table class="rt rt--multi rt--station">
+                <caption class="sr-only" th:text="|Bảng kết quả xổ số ${r.title} ngày ${r.drawDateDisplay}|">Bảng kết quả</caption>
+                <thead>
+                <tr>
+                    <th scope="col" class="corner">Giải</th>
+                    <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-name="${s.name}">
+                        <span class="st-name" th:text="${s.name}">Cần Thơ</span>
+                        <small class="st-code" th:if="${s.code != null}"
+                               th:text="${s.ticketCode != null} ? ${s.code} + ' · ' + ${s.ticketCode} : ${s.code}">XSCT · K3T10</small>
+                    </th>
+                </tr>
+                </thead>
+                <tbody>
+                <!--/* Miền Trung/Nam: hiển thị từ G8 xuống Đặc biệt (đảo ngược danh sách prizeRows, nguồn dữ liệu vẫn để Đặc biệt đầu tiên) */-->
+                <tr th:each="i : ${#numbers.sequence(#lists.size(r.prizeRows) - 1, 0, -1)}" th:with="row=${r.prizeRows[i]}"
+                    th:classappend="${row.code == 'DB'} ? 'is-special'" th:data-prize="${row.code}">
+                    <th scope="row">
+                        <span class="lbl-long" th:text="${row.name}">Giải nhất</span>
+                        <span class="lbl-short" aria-hidden="true" th:text="${row.code == 'DB' ? 'ĐB' : row.code}">G1</span>
+                    </th>
+                    <td th:each="nums, st : ${row.resultsByStation}" th:data-col="${st.index}">
+                        <ul class="nums nums--col" th:if="${nums != null and !#lists.isEmpty(nums)}">
+                            <li class="n" th:each="n : ${nums}" th:text="${n}" th:data-n="${n}">123456</li>
+                        </ul>
+                        <th:block th:if="${nums == null or #lists.isEmpty(nums)}"><th:block th:replace="~{fragments/results :: waiting('Đang cập nhật', 'sm')}"></th:block></th:block>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+
+        <details class="loto loto--split" data-loto data-loto-style="split" open hidden>
+            <summary>Bảng loto</summary>
+            <div class="loto__body" data-loto-body></div>
+        </details>
+    </div>
+</article>
+
+<!--/* ============ Điện toán — khối ở trang chủ ============
+     d: { dateDisplay, weekdayDisplay, drawTime?, games[g] } — chỉ gồm game mở thưởng ĐÚNG ngày đang xem (xem DienToanSchedule).
+     g: { code, slug, name, drawLabel, drawNo?, pending, groups[{balls[],bonus}], prizes[{name,numbers[]}] } — pending = tới ngày quay nhưng chưa có kết quả → hiện GIF chờ
+     Không có nút "Xem thêm": vào trang từng game bằng nhóm "Điện Toán" ở cột chọn đài.
+     Không mang data-region nên app.js (sắp xếp 3 miền, dò vé) không đụng tới khối này. */-->
+<section th:fragment="dienToan(d)" class="rcard rcard--dt" id="dien-toan" aria-labelledby="dt-title">
+    <header class="rcard__head">
+        <div class="rcard__heading">
+            <h2 class="rcard__title" id="dt-title">Kết quả xổ số điện toán</h2>
+            <p class="rcard__sub">
+                <span th:text="${d.weekdayDisplay} + ', ' + ${d.dateDisplay}">Chủ Nhật, 01/11/2026</span>
+                <span th:if="${d.drawTime != null}" th:text="'· Tường thuật trực tiếp lúc ' + ${d.drawTime}">· Tường thuật trực tiếp lúc 18:05</span>
+            </p>
+        </div>
+    </header>
+    <div class="dt-grid">
+        <article class="dt" th:each="g : ${d.games}" th:id="|dt-${g.slug}|">
+            <div class="dt__head">
+                <h3 class="dt__title" th:text="|Kết quả xổ số điện toán ${g.name}|">Kết quả xổ số điện toán Mega 6/45</h3>
+                <p class="dt__sub" th:text="${g.drawLabel}">Mở thưởng Chủ nhật ngày 01/11/2026</p>
+            </div>
+            <th:block th:replace="~{fragments/results :: dienToanFace(${g})}"></th:block>
+        </article>
+    </div>
+</section>
+
+<!--/* ============ Chờ kết quả — GIF ba chấm (static/images/cho-xo-so.gif) ============
+     label: chữ hiển thị cạnh GIF.  size: 'sm' (trong ô bảng) | 'md' (thay một số lớn / cả hàng bi) | 'lg' (cả khối).
+     Người bật "giảm chuyển động" chỉ thấy chữ (CSS ẩn GIF). */-->
+<span th:fragment="waiting(label, size)" class="waiting" th:classappend="|waiting--${size}|">
+    <img class="waiting__gif" th:src="(${basePath} ?: '') + 'images/cho-xo-so.gif'" src="../../static/images/cho-xo-so.gif" alt="" width="30" height="10"/>
+    <span class="waiting__text" th:text="${label}">Đang cập nhật</span>
+</span>
+
+<!--/* ============ Điện toán — phần số của một kỳ quay (dùng ở cả khối trang chủ và trang từng game) ============
+     Game dùng bi: mỗi nhóm một .ball-group (bi phụ nền đen). Game dùng bảng giải (Max 4D): danh sách giải, mỗi số là một viên .n4. */-->
+<div th:fragment="dienToanFace(g)" class="dt-face">
+    <div class="dt-face__wait" th:if="${g.pending}">
+        <th:block th:replace="~{fragments/results :: waiting('Đang chờ kết quả', 'md')}"></th:block>
+    </div>
+    <div class="balls" th:if="${!g.pending and g.groups != null and !#lists.isEmpty(g.groups)}">
+        <ol class="ball-group" th:each="grp : ${g.groups}" th:classappend="${grp.bonus} ? 'ball-group--bonus'">
+            <li class="ball" th:each="b : ${grp.balls}" th:text="${b}">2</li>
+        </ol>
+    </div>
+    <dl class="dt-prizes" th:if="${!g.pending and g.prizes != null and !#lists.isEmpty(g.prizes)}">
+        <th:block th:each="pz : ${g.prizes}">
+            <dt th:text="${pz.name}">Giải Nhất</dt>
+            <dd><span class="n4" th:each="n : ${pz.numbers}" th:text="${n}">1234</span></dd>
+        </th:block>
+    </dl>
+</div>
+
+<!--/* ============ Điện toán — thẻ "7 ngày qua" của MỘT game (trang dien-toan/<slug>/…) ============
+     g   : { name, slug, daysLabel, fromDisplay, toDisplay, homePath }
+     days: các kỳ quay của game trong 7 ngày kết thúc ở ngày đang xem, mới → cũ; mỗi phần tử như g ở trên, thêm idAttr, dateIso. */-->
+<article th:fragment="dienToanHistory(g, days)" class="rcard rcard--dt rcard--dth" id="dien-toan">
+    <header class="rcard__head">
+        <div class="rcard__heading">
+            <h2 class="rcard__title" th:text="|Kết quả xổ số điện toán ${g.name} 7 ngày qua|">Kết quả xổ số điện toán Mega 6/45 7 ngày qua</h2>
+            <p class="rcard__sub">
+                <span th:text="|${g.fromDisplay} – ${g.toDisplay}|">26/10/2026 – 01/11/2026</span>
+                <span th:text="'· Mở thưởng ' + ${#strings.toLowerCase(g.daysLabel)}">· Mở thưởng thứ 4, 6, chủ nhật</span>
+            </p>
+        </div>
+    </header>
+
+    <p class="empty" th:if="${days == null or #lists.isEmpty(days)}">
+        Chưa có kết quả <strong th:text="${g.name}">Mega 6/45</strong> trong 7 ngày qua.
+    </p>
+
+    <ol class="dth" th:if="${days != null and !#lists.isEmpty(days)}">
+        <li class="dth__row" th:each="x : ${days}" th:id="${x.idAttr}">
+            <div class="dth__when">
+                <time class="dth__date" th:datetime="${x.dateIso}" th:text="${x.dateDisplay}">01/11/2026</time>
+                <span class="dth__day" th:text="${x.weekdayDisplay}">Chủ Nhật</span>
+            </div>
+            <th:block th:replace="~{fragments/results :: dienToanFace(${x})}"></th:block>
+        </li>
+    </ol>
+</article>
+
+<!--/* ============ Lịch mở thưởng trong tuần (tuỳ chọn) ============
+     rows: [{weekday, today, mb, mt[], mn[], dt[]}] — 7 hàng, Thứ Hai … Chủ Nhật */-->
+<section th:fragment="schedule(rows)" class="panel" id="lich" aria-labelledby="lich-title">
+    <h2 class="panel__title" id="lich-title">Lịch mở thưởng trong tuần</h2>
+    <div class="table-wrap table-wrap--plain">
+        <table class="sched">
+            <thead>
+            <tr>
+                <th scope="col">Thứ</th>
+                <th scope="col">Miền Bắc</th>
+                <th scope="col">Miền Trung</th>
+                <th scope="col">Miền Nam</th>
+<!--                <th scope="col">Điện toán</th>-->
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${rows}" th:classappend="${s.today} ? 'is-today'">
+                <th scope="row" th:text="${s.weekday}">Thứ Hai</th>
+                <td data-label="Miền Bắc" th:text="${s.mb}">Hà Nội</td>
+                <td data-label="Miền Trung" th:text="${#strings.listJoin(s.mt, ', ')}">Huế, Phú Yên</td>
+                <td data-label="Miền Nam" th:text="${#strings.listJoin(s.mn, ', ')}">TP.HCM, Đồng Tháp, Cà Mau</td>
+<!--                <td data-label="Điện toán" th:text="${#strings.listJoin(s.dt, ', ')}">1*2*3, Thần Tài 4, Mega 6/45</td>-->
+            </tr>
+            </tbody>
+        </table>
+    </div>
+</section>
+
+</body>
+</html>

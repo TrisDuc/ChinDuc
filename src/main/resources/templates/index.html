@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead(|Kết quả xổ số 3 miền ngày ${drawDateDisplay} – Xổ Số Chín Đức|, |Kết quả xổ số miền Bắc (XSMB), miền Trung (XSMT), miền Nam (XSMN) ngày ${drawDateDisplay} (${weekdayDisplay}): giải đặc biệt đến giải tám, cập nhật nhanh, dò vé online.|)}"></th:block>
+    <!--/* Dữ liệu có cấu trúc (chỉ cần ở trang chủ): thông tin đại lý lấy từ shop (SiteInfo). */-->
+    <script type="application/ld+json" th:inline="javascript">
+    {
+      "@context": "https://schema.org",
+      "@type": "LocalBusiness",
+      "name": [[${shop.kicker + ' ' + shop.name}]],
+      "description": [[${shop.taglineLead + ' ' + shop.taglineRest}]],
+      [# th:if="${canonicalUrl != null}"]"url": [[${canonicalUrl}]],[/]
+      "address": {
+        "@type": "PostalAddress",
+        "streetAddress": [[${shop.address}]],
+        "addressCountry": "VN"
+      },
+      "telephone": [ [# th:each="ph, st : ${shop.phones}"][[${ph.tel}]][(${st.last} ? '' : ',')][/] ]
+    }
+    </script>
+</head>
+<body class="page-home">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('HOME')}"></header>
+
+<main id="main" class="container page">
+
+    <div th:replace="~{fragments/layout :: demoBanner()}"></div>
+
+    <section class="page-head" aria-labelledby="home-title">
+        <h1 class="page-head__title" id="home-title">Kết quả xổ số ba miền</h1>
+        <p class="page-head__date">
+            <time th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Năm, 22/10/2026</time>
+        </p>
+
+        <!--/* Đài mở thưởng trong ngày: lấy từ LỊCH MỞ THƯỞNG (biến schedule, đúng hàng của thứ đang xem) nên luôn đủ cả 3 miền,
+               không phụ thuộc miền nào đã có kết quả hay chưa. Chỉ khi không có schedule mới dùng dữ liệu kết quả (như cũ). */-->
+        <dl class="today" th:if="${schedule != null or mb != null or mt != null or mn != null or dienToan != null}">
+            <th:block th:if="${schedule != null}">
+                <th:block th:each="s : ${schedule}" th:if="${#strings.equalsIgnoreCase(s.weekday, weekdayDisplay)}">
+                    <th:block th:if="${s.mb != null and !#strings.isEmpty(s.mb)}">
+                        <dt>Miền Bắc</dt>
+                        <dd th:text="${s.mb}">Bắc Ninh</dd>
+                    </th:block>
+                    <th:block th:if="${s.mt != null and !#lists.isEmpty(s.mt)}">
+                        <dt>Miền Trung</dt>
+                        <dd th:text="${#strings.listJoin(s.mt, ', ')}">Đà Nẵng, Khánh Hòa</dd>
+                    </th:block>
+                    <th:block th:if="${s.mn != null and !#lists.isEmpty(s.mn)}">
+                        <dt>Miền Nam</dt>
+                        <dd th:text="${#strings.listJoin(s.mn, ', ')}">Đồng Nai, Cần Thơ, Sóc Trăng</dd>
+                    </th:block>
+                </th:block>
+            </th:block>
+
+            <!--/* Dự phòng khi trang không có schedule: rút từ dữ liệu kết quả như trước */-->
+            <th:block th:if="${schedule == null}">
+                <th:block th:if="${mb != null and mb.issuer != null}">
+                    <dt>Miền Bắc</dt>
+                    <dd th:text="${mb.issuer}">Hà Nội</dd>
+                </th:block>
+                <th:block th:if="${mt != null and mt.stations != null and !#lists.isEmpty(mt.stations)}">
+                    <dt>Miền Trung</dt>
+                    <dd><span th:each="s, st : ${mt.stations}" th:text="${s.name} + (${st.last} ? '' : ', ')">Bình Định, </span></dd>
+                </th:block>
+                <th:block th:if="${mn != null and mn.stations != null and !#lists.isEmpty(mn.stations)}">
+                    <dt>Miền Nam</dt>
+                    <dd><span th:each="s, st : ${mn.stations}" th:text="${s.name} + (${st.last} ? '' : ', ')">Tây Ninh, </span></dd>
+                </th:block>
+            </th:block>
+<!--            <th:block th:if="${dienToan != null}">-->
+<!--                <dt>Điện toán</dt>-->
+<!--                <dd><span th:each="g, st : ${dienToan.games}" th:text="${g.name} + (${st.last} ? '' : ', ')">Mega 6/45, </span></dd>-->
+<!--            </th:block>-->
+        </dl>
+    </section>
+
+    <th:block th:replace="~{fragments/layout :: checkform()}"></th:block>
+
+    <div class="results-layout">
+        <div class="results-sidebar">
+            <!--/* Cột trái: lịch ở trên, danh sách đài ngay bên dưới */-->
+            <th:block th:replace="~{fragments/calendar :: calendar('ngay')}"></th:block>
+
+            <th:block th:replace="~{fragments/navigation :: stationPicker(${picker})}"></th:block>
+        </div>
+
+        <div class="results-content">
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía trên bảng kết quả')}"></th:block>
+
+            <nav class="jump" aria-label="Đến nhanh">
+                <a href="#mb" data-goto="MB" th:if="${mb != null}">Miền Bắc</a>
+                <a href="#mt" data-goto="MT" th:if="${mt != null}">Miền Trung</a>
+                <a href="#mn" data-goto="MN" th:if="${mn != null}">Miền Nam</a>
+<!--                <a href="#dien-toan" th:if="${dienToan != null}">Điện toán</a>-->
+                <a href="#lich" th:if="${schedule != null}">Lịch mở thưởng</a>
+            </nav>
+
+            <div class="results">
+                <!-- Trang chủ chỉ hiện kết quả của ngày mới nhất (đủ ba miền, mỗi miền theo lịch quay của ngày đó).
+                     Thứ tự mặc định (không có ?region=): Nam -> Bắc -> Trung. app.js sắp xếp lại theo ?region=. -->
+                <th:block th:if="${mn != null}">
+                    <th:block th:replace="~{fragments/results :: multiCard(${mn}, 'MN', 'xsmn', 'Miền Nam', true)}"></th:block>
+                </th:block>
+                <th:block th:if="${mb != null}">
+                    <th:block th:replace="~{fragments/results :: mbCard(${mb}, true)}"></th:block>
+                </th:block>
+                <th:block th:if="${mt != null}">
+                    <th:block th:replace="~{fragments/results :: multiCard(${mt}, 'MT', 'xsmt', 'Miền Trung', true)}"></th:block>
+                </th:block>
+                <!--/* Điện toán: luôn nằm dưới ba miền (không có data-region nên app.js không đổi chỗ khối này) */-->
+<!--                <th:block th:if="${dienToan != null}">-->
+<!--                    <th:block th:replace="~{fragments/results :: dienToan(${dienToan})}"></th:block>-->
+<!--                </th:block>-->
+            </div>
+
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía dưới bảng kết quả')}"></th:block>
+        </div>
+
+    </div>
+
+    <th:block th:replace="~{fragments/calendar :: datePopup()}"></th:block>
+
+
+
+    <th:block th:if="${schedule != null}">
+        <th:block th:replace="~{fragments/results :: schedule(${schedule})}"></th:block>
+    </th:block>
+
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

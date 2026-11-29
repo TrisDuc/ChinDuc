@@ -1,0 +1,33 @@
+<assembly xmlns="http://maven.apache.org/ASSEMBLY/2.1.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/ASSEMBLY/2.1.0 https://maven.apache.org/xsd/assembly-2.1.0.xsd">
+    <!-- Zip cho AWS Lambda (Java): class + resources ở gốc, các jar phụ thuộc trong lib/ -->
+    <id>lambda</id>
+    <formats>
+        <format>zip</format>
+    </formats>
+    <includeBaseDirectory>false</includeBaseDirectory>
+    <fileSets>
+        <fileSet>
+            <directory>${project.build.outputDirectory}</directory>
+            <outputDirectory>/</outputDirectory>
+            <excludes>
+                <!-- static assets chỉ đưa lên S3 một lần (aws s3 sync), không cần trong Lambda -->
+                <exclude>static/**</exclude>
+            </excludes>
+        </fileSet>
+    </fileSets>
+    <dependencySets>
+        <dependencySet>
+            <outputDirectory>lib</outputDirectory>
+            <useProjectArtifact>false</useProjectArtifact>
+            <scope>runtime</scope>
+            <excludes>
+                <!-- Lambda không chạy web server -->
+                <exclude>org.apache.tomcat.embed:*</exclude>
+                <exclude>org.springframework.boot:spring-boot-devtools</exclude>
+                <exclude>org.projectlombok:lombok</exclude>
+            </excludes>
+        </dependencySet>
+    </dependencySets>
+</assembly>

@@ -1,0 +1,236 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  Xo So Chin Duc - website ket qua xo so tinh (S3 + CloudFront) cap nhat theo TUNG GIAI trong gio mo thuong.
+  EventBridge Scheduler -> Lambda (Java 21) -> S3 (HTML + trang thai da publish) -> CloudFront. Khong dung SSR, EC2, redirect.
+
+
+Parameters:
+  SchedulesState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: Bat/tat lich chay tu dong. De DISABLED khi deploy lan dau, chay thu thu cong xong moi doi sang ENABLED.
+  PollMinutes:
+    Type: String
+    Default: '3'
+    AllowedValues: ['3', '5', '10']
+    Description: Chu ky kiem tra (phut) trong khung gio mo thuong cua moi mien. Chua den gio / khong co gi moi thi Lambda thoat ngay.
+  WindowSouth:
+    Type: String
+    Default: '16:10-17:30'
+    Description: Khung gio (gio Viet Nam) cho phep kiem tra mien Nam, dinh dang HH:mm-HH:mm
+  WindowCentral:
+    Type: String
+    Default: '17:10-18:30'
+  WindowNorth:
+    Type: String
+    Default: '18:10-19:30'
+  CloudFrontPriceClass:
+    Type: String
+    Default: PriceClass_200
+    AllowedValues: [PriceClass_100, PriceClass_200, PriceClass_All]
+
+  # ================================================================ SEO - CHUA TRIEN KHAI (cho dang ky ten mien)
+  # Muc dich: bat canonical, sitemap.xml, robots.txt. Can ten mien that vi cac URL nay phai la URL tuyet doi, on dinh.
+  # KHONG dung domain *.cloudfront.net lam SITE_BASE_URL: no se bi Google ghi nhan lam URL chinh, sau nay doi domain se mat thu hang.
+  # Khi da co ten mien, lam lan luot (thu tu quan trong):
+  #   1) Dang ky ten mien (Route 53 hoac nha cung cap khac).
+  #   2) Xin chung chi ACM cho ten mien o vung us-east-1 (bat buoc voi CloudFront), xac thuc bang DNS.
+  #   3) Them vao SiteDistribution.DistributionConfig:
+  #        Aliases: [xosochinduc.vn, www.xosochinduc.vn]
+  #        ViewerCertificate: { AcmCertificateArn: <arn>, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
+  #      roi tro DNS (A/AAAA alias) ve distribution. Chon MOT dang chinh (co hoac khong co www) va redirect dang con lai.
+  #   4) Bo comment tham so SiteBaseUrl ben duoi, va bo comment dong SITE_BASE_URL trong Environment cua PublishFunction.
+  #   5) Deploy lai (sam deploy --parameter-overrides SiteBaseUrl=https://xosochinduc.vn).
+  #   6) Seed lai site: chay StaticSiteMinhNgocGenerator (Scope ALL, dat bien moi truong SITE_BASE_URL) roi aws s3 sync output/ len bucket,
+  #      de cac trang cu cung co the canonical dung domain moi; robots.txt va sitemap se do Lambda ghi o cac lan publish ke tiep.
+  #   7) Search Console / Bing Webmaster Tools: them property cua ten mien, gui https://<domain>/sitemap.xml.
+  # SiteBaseUrl:
+  #   Type: String
+  #   Default: ''
+  #   AllowedPattern: '^$|^https://[A-Za-z0-9.-]+$'
+  #   ConstraintDescription: Rong (tat SEO) hoac dang https://ten-mien, KHONG co dau / o cuoi
+  #   Description: Ten mien cong khai cua site, vi du https://xosochinduc.vn. De rong thi tat canonical/sitemap/robots.
+
+Resources:
+  # ---------------------------------------------------------------- S3 (rieng tu, chi CloudFront doc duoc)
+  SiteBucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireOldState
+            Status: Enabled
+            Prefix: _state/
+            ExpirationInDays: 30
+
+  SiteOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-oac'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  SiteBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref SiteBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          # CloudFront doc duoc moi thu TRU thu muc _state/ (trang thai publish noi bo, khong phuc vu ra ngoai)
+          - Sid: AllowCloudFrontRead
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            NotResource: !Sub '${SiteBucket.Arn}/_state/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+          # Cho phep liet ke de object khong ton tai tra 404 (thay vi 403) -> hien trang 404.html
+          - Sid: AllowCloudFrontList
+            Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:ListBucket
+            Resource: !GetAtt SiteBucket.Arn
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+
+  # ---------------------------------------------------------------- CloudFront
+  SiteDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub '${AWS::StackName} - xo so'
+        DefaultRootObject: index.html
+        HttpVersion: http2and3
+        IPV6Enabled: true
+        PriceClass: !Ref CloudFrontPriceClass
+        Origins:
+          - Id: site-s3
+            DomainName: !GetAtt SiteBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: site-s3
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods: [GET, HEAD]
+          CachedMethods: [GET, HEAD]
+          Compress: true
+          # Managed policy "CachingOptimized": Minimum TTL = 1 giay nen s-maxage cua HTML duoc ton trong
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+        # SEO: 404 va 403 (S3 tra 403 khi thieu object) deu tra ve ma 404 that voi /404.html (da noindex) - tranh "soft 404".
+        # Muc nay da dat dung, khong can sua gi them.
+        CustomErrorResponses:
+          - ErrorCode: 404
+            ResponseCode: 404
+            ResponsePagePath: /404.html
+            ErrorCachingMinTTL: 10
+          - ErrorCode: 403
+            ResponseCode: 404
+            ResponsePagePath: /404.html
+            ErrorCachingMinTTL: 10
+
+  # ---------------------------------------------------------------- Lambda + EventBridge Scheduler
+  PublishFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-publish'
+      Description: Lay ket qua Minh Ngoc, publish tung giai co ket qua hop le (SOUTH | CENTRAL | NORTH)
+      CodeUri: target/xosochinduc-lambda.zip
+      Handler: com.xoso.chinduc.xosochinduc.publish.LotteryPublishHandler::handleRequest
+      Runtime: java21
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 180
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0      # lich chay lap da la co che thu lai; tranh Lambda tu chay lai ngoai y muon
+      Environment:
+        Variables:
+          SITE_BUCKET: !Ref SiteBucket
+          WINDOW_SOUTH: !Ref WindowSouth
+          WINDOW_CENTRAL: !Ref WindowCentral
+          WINDOW_NORTH: !Ref WindowNorth
+          # Trang con cap nhat: CloudFront giu rat ngan de nguoi dung tai lai la thay ban moi
+          CACHE_CONTROL_SHORT: 'public, max-age=0, s-maxage=30'
+          # Trang theo ngay cua mien da hoan tat (khong con thay doi)
+          CACHE_CONTROL_LONG: 'public, max-age=300, s-maxage=3600'
+          # SEO (chua bat - xem khoi chu thich "SEO - CHUA TRIEN KHAI" o phan Parameters): bo comment 2 dong khi da co ten mien.
+          # Khong dat bien nay thi Lambda va generator van chay binh thuong, chi bo qua canonical, sitemap.xml, robots.txt.
+          # SITE_BASE_URL: !Ref SiteBaseUrl
+      Policies:
+        - Statement:
+            # HTML cong khai va file trang thai _state/ nam chung mot bucket.
+            # SEO: quyen nay DA DU cho sitemaps/*.xml, sitemap.xml, robots.txt (PutObject + GetObject tren ${Bucket}/*) va
+            # ListBucket ben duoi (de liet ke thu muc sitemaps/) - khong can them quyen khi bat SITE_BASE_URL.
+            - Sid: PublishSiteAndState
+              Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/*'
+            - Sid: ListBucketForNotFound
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+      Events:
+        # Gio Viet Nam. Lech phut (0/1/2) de ba mien khong chay cung mot giay. Lambda tu bo qua neu ngoai khung gio Window*,
+        # mien da hoan tat, hoac khong co giai moi nao.
+        SouthSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: !Sub 'cron(0/${PollMinutes} 16-17 * * ? *)'
+            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+            State: !Ref SchedulesState
+            Input: '{"type":"SOUTH"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+        CentralSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: !Sub 'cron(1/${PollMinutes} 17-18 * * ? *)'
+            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+            State: !Ref SchedulesState
+            Input: '{"type":"CENTRAL"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+        NorthSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: !Sub 'cron(2/${PollMinutes} 18-19 * * ? *)'
+            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+            State: !Ref SchedulesState
+            Input: '{"type":"NORTH"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+
+Outputs:
+  SiteUrl:
+    Description: Dia chi website (CloudFront)
+    Value: !Sub 'https://${SiteDistribution.DomainName}'
+  BucketName:
+    Description: Ten S3 bucket de seed du lieu ban dau (aws s3 sync)
+    Value: !Ref SiteBucket
+  DistributionId:
+    Value: !Ref SiteDistribution
+  PublishFunctionName:
+    Value: !Ref PublishFunction

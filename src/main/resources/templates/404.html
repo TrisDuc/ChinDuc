@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!--
+  Trang 404 — được dùng khi URL trỏ tới một ngày/đường dẫn chưa được sinh trang (ví dụ ngày chưa tới
+  lịch quay, hoặc gõ nhầm URL). Vì site xuất bản dạng HTML tĩnh, trang này do HOST tĩnh tự phục vụ khi
+  không tìm thấy file — bản thân nó không "bắt" được lỗi 404, chỉ là nội dung hiển thị khi host gọi tới.
+
+  Nơi đặt file đầu ra: LUÔN ở gốc site (output/404.html), basePath = '' — vì hầu hết host tĩnh
+  (GitHub Pages, Netlify, Cloudflare Pages, S3+CloudFront, Nginx `error_page 404`, Apache `ErrorDocument 404`)
+  chỉ tự nhận file 404.html đặt ngay tại thư mục gốc, không nhận ở thư mục con.
+  Mở trực tiếp bằng file:// sẽ KHÔNG tự hiện trang này — trình duyệt hiện lỗi hệ thống riêng; trang này
+  chỉ phát huy tác dụng khi phục vụ qua HTTP(S) thật (xem server đã cấu hình hay chưa).
+-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead(
+        'Không tìm thấy trang – Xổ Số Chín Đức',
+        'Trang bạn tìm không tồn tại, có thể do ngày này chưa có kết quả được cập nhật.'
+    )}"></th:block>
+
+    <base href="/">
+
+
+    <meta name="robots" content="noindex"/>
+</head>
+<body class="page-notfound">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('HOME')}"></header>
+
+<main id="main" class="container page">
+    <section class="notfound" aria-labelledby="notfound-title">
+        <p class="notfound__code" aria-hidden="true">404</p>
+        <h1 class="notfound__title" id="notfound-title">Không tìm thấy trang này</h1>
+        <p class="notfound__msg">
+            Có thể ngày bạn chọn chưa tới lịch quay thưởng, kết quả chưa được cập nhật, hoặc đường dẫn
+            không còn đúng. Hãy quay về trang chủ hoặc chọn lại ngày khác từ lịch kết quả.
+        </p>
+        <nav class="notfound__actions" aria-label="Lối ra">
+            <a class="is-primary" href="/index.html">Về trang chủ</a>
+            <a href="/xsmb/index.html">Miền Bắc</a>
+            <a href="/xsmt/index.html">Miền Trung</a>
+            <a href="/xsmn/index.html">Miền Nam</a>
+        </nav>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

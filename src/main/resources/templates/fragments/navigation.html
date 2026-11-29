@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<!--
+  Hai khối điều hướng dùng chung cho mọi trang có lịch:
+
+  weekNav(nav, position)  thanh nhảy tuần — đặt TRƯỚC và SAU khối kết quả, cùng một danh sách `weekNav`
+                          do StaticSiteGenerator dựng, nên hai thanh luôn giống hệt nhau.
+    nav: [{key, label, arrow, targetIso, targetDisplay, path, disabled, title}]  (key 'current' = ngày đang xem, không có path)
+    path tính từ gốc site; liên kết = ${basePath} + path. Mục disabled (đích trùng trang hiện tại) là <span> không bấm được.
+    Không có JavaScript: vẫn là liên kết thật. Có JavaScript: calendar.js biến mục 'current' thành nút mở popup chọn ngày.
+
+  stationPicker(p)        khu vực chọn đài của ngày đang xem: [{title, region, allPath, allLabel?, allCurrent, items[{name,code,path,current}]}]
+                          (nhóm region 'DT' = Điện Toán: mỗi mục là một game, allPath trỏ tới khối điện toán của trang chủ)
+-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="UTF-8"/><title>Fragments — không mở trực tiếp</title></head>
+<body>
+
+<nav th:fragment="weekNav(nav, position)" class="weeknav" th:attr="aria-label=|Điều hướng theo tuần, ${position}|">
+    <ul class="weeknav__list">
+        <li th:each="it : ${nav}" class="weeknav__item" th:classappend="|weeknav__item--${it.key}|">
+            <th:block th:if="${it.key == 'current'}">
+                <span class="weeknav__current" data-cal-fallback>
+                    <time th:datetime="${it.iso}" th:text="${it.label}">21/10/2026</time>
+                </span>
+                <button type="button" class="weeknav__date" data-cal-open aria-haspopup="dialog" hidden
+                        th:title="${it.title}" th:attr="aria-label=|Ngày đang xem ${it.label}. Mở lịch chọn ngày|">
+                    <time th:datetime="${it.iso}" th:text="${it.label}">21/10/2026</time>
+                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 8.5h14M7 2.5v3M13 2.5v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </button>
+            </th:block>
+            <th:block th:if="${it.key != 'current'}">
+                <a class="weeknav__btn" th:if="${!it.disabled}" th:href="(${basePath} ?: '') + ${it.path}" href="#"
+                   th:title="${it.title}" th:attr="aria-label=${it.title}">
+                    <span class="weeknav__arrow" aria-hidden="true" th:text="${it.arrow}">‹</span>
+                    <span class="weeknav__label" th:text="${it.label}">−1 tuần</span>
+                    <span class="weeknav__sub" aria-hidden="true" th:text="${it.targetDisplay}">14/10</span>
+                </a>
+                <span class="weeknav__btn is-disabled" th:if="${it.disabled}" aria-disabled="true" th:title="${it.title}">
+                    <span class="weeknav__arrow" aria-hidden="true" th:text="${it.arrow}">›</span>
+                    <span class="weeknav__label" th:text="${it.label}">+1 tuần</span>
+                    <span class="weeknav__sub" aria-hidden="true">—</span>
+                </span>
+            </th:block>
+        </li>
+    </ul>
+</nav>
+
+<section th:fragment="stationPicker(p)" class="stations" aria-labelledby="stations-title">
+    <!--/* Màn hình hẹp: app.js hiện nút menu (≡) và gập danh sách đài lại; màn hình rộng hoặc tắt JS: danh sách luôn hiện. */-->
+    <div class="stations__bar">
+        <button type="button" class="cal__nav" data-station-toggle hidden aria-expanded="false" aria-controls="station-menu"
+                aria-label="Mở danh sách đài" title="Chọn đài">
+            <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        </button>
+        <div>
+            <h2 class="stations__title" id="stations-title">Chọn đài</h2>
+            <p class="stations__date">
+                <time th:datetime="${p.dateIso}" th:text="${p.weekdayDisplay} + ', ' + ${p.drawDateDisplay}">Thứ Tư, 21/10/2026</time>
+                <span th:if="${p.currentName != null}" th:text="'· ' + ${p.currentName}">· Cần Thơ</span>
+            </p>
+        </div>
+    </div>
+
+    <!--/* Ô tìm kiếm luôn hiện (không cần nút bật/tắt): app.js lọc ngay khi gõ, không phân biệt hoa/thường và dấu tiếng Việt.
+         Chỉ lọc danh sách điều hướng bên dưới, không đụng tới bảng kết quả. Tắt JS: ô này bị ẩn vì không có tác dụng. */-->
+    <div class="stations__search" data-station-search hidden>
+        <svg class="stations__search-icon" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="m13 13 4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <input type="text" class="stations__search-input" data-station-search-input placeholder="Tìm đài…" autocomplete="off"
+               autocapitalize="off" spellcheck="false" aria-label="Tìm đài theo tên" aria-controls="station-menu"/>
+        <button type="button" class="stations__search-clear" data-station-search-clear hidden aria-label="Xóa nội dung tìm kiếm" title="Xóa">
+            <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
+    </div>
+
+    <!--/* Mỗi miền một <details> độc lập (thu gọn/mở rộng) với biểu tượng ▾/▸; nhóm của miền đang xem mở sẵn. */-->
+    <div id="station-menu" class="stations__menu" data-station-menu>
+        <details class="stations__group" th:each="g : ${p.groups}" th:attr="open=${g.open} ? 'open' : null" th:data-region="${g.region}">
+            <summary class="stations__region">
+                <span th:text="|Xổ Số ${g.title}|">Xổ Số Miền Nam</span>
+                <svg class="stations__chev" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="m5 7.5 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </summary>
+            <ul class="stations__list">
+                <li th:if="${g.allPath != null}" data-station-item th:data-region-title="${g.title}">
+                    <a class="station-chip station-chip--all" th:href="(${basePath} ?: '') + ${g.allPath}" href="#"
+                       th:classappend="${g.allCurrent} ? 'is-current'" th:aria-current="${g.allCurrent} ? 'page' : null"
+                       th:text="${g.allLabel != null} ? ${g.allLabel} : 'Tất cả đài'">Tất cả đài</a>
+                </li>
+                <li th:each="s : ${g.items}" data-station-item>
+                    <a class="station-chip" th:href="(${basePath} ?: '') + ${s.path}" href="#"
+                       th:title="|Xổ Số ${s.name}|"
+                       th:classappend="${s.current} ? 'is-current'" th:aria-current="${s.current} ? 'page' : null">
+                        <span th:text="|Xổ Số ${s.name}|">Xổ Số Cần Thơ</span>
+                        <!--/* ✓: đài này có kết quả đúng ngày đang xem; các đài khác dẫn tới kỳ gần nhất (xem tooltip) */-->
+                        <span th:if="${s.marked}" class="station-chip__tick" aria-hidden="true">✓</span>
+                        <span th:if="${s.marked}" class="sr-only" th:text="|(có kết quả ngày ${p.drawDateDisplay})|">(có kết quả)</span>
+                        <span th:if="${s.marked != null and !s.marked}" class="sr-only" th:text="|(kỳ gần nhất ${s.targetDisplay})|">(kỳ gần nhất)</span>
+                    </a>
+                </li>
+            </ul>
+        </details>
+        <p class="stations__empty" data-station-empty hidden>Không tìm thấy đài phù hợp.</p>
+    </div>
+</section>
+
+</body>
+</html>

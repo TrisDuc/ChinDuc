@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<!--
+  Trang kết quả của MỘT đài trong MỘT ngày: xsmt|xsmn/<slug-đài>/yyyy/MM/dd/index.html (và bản "mới nhất" xsmt|xsmn/<slug-đài>/index.html).
+  Gồm 4 bảng: ngày đang xem và cùng thứ của 3 tuần trước. Dữ liệu: station{name,slug,code,regionCode,regionTitle,regionPath},
+  cards[] (xem stationCard trong fragments/results.html), picker, weekNav, calendar.
+-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead(|Kết quả xổ số ${station.name} ngày ${drawDateDisplay} – Xổ Số Chín Đức|, |Kết quả xổ số ${station.name} (${station.regionTitle}) ngày ${drawDateDisplay} (${weekdayDisplay}) và cùng thứ trong 3 tuần trước: giải đặc biệt, giải nhất đến giải tám.|)}"></th:block>
+</head>
+<body class="page-region page-station">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader(${station.regionCode})}"></header>
+
+<main id="main" class="container page">
+
+    <div th:replace="~{fragments/layout :: demoBanner()}"></div>
+
+    <section class="page-head" aria-labelledby="region-title">
+        <h1 class="page-head__title" id="region-title" th:text="|Kết quả xổ số ${station.name}|">Kết quả xổ số Cần Thơ</h1>
+        <p class="page-head__date">
+            <time th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Tư, 21/10/2026</time>
+            <span th:text="'· ' + ${station.regionTitle}">· Miền Nam</span>
+            <span th:if="${station.code != null}" th:text="'· ' + ${station.code}">· XSCT</span>
+        </p>
+    </section>
+
+    <th:block th:replace="~{fragments/layout :: checkform()}"></th:block>
+
+    <div class="results-layout">
+        <div class="results-sidebar">
+            <!--/* Cột trái: lịch ở trên, danh sách đài ngay bên dưới */-->
+            <th:block th:replace="~{fragments/calendar :: calendar(${calendar.slug})}"></th:block>
+            <th:block th:replace="~{fragments/navigation :: stationPicker(${picker})}"></th:block>
+        </div>
+
+        <div class="results-content">
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía trên bảng kết quả')}"></th:block>
+
+            <div class="results">
+                <th:block th:each="c : ${cards}">
+                    <th:block th:replace="~{fragments/results :: stationCard(${c})}"></th:block>
+                </th:block>
+                <p class="empty" th:if="${#lists.isEmpty(cards)}">Chưa có dữ liệu kết quả của đài này.</p>
+            </div>
+
+            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía dưới bảng kết quả')}"></th:block>
+        </div>
+    </div>
+
+    <th:block th:replace="~{fragments/calendar :: datePopup()}"></th:block>
+
+    <section class="panel notes" aria-labelledby="notes-title">
+        <h2 class="panel__title" id="notes-title">Ghi chú</h2>
+        <ul class="notes__list">
+            <li>Trang gồm bốn bảng: ngày đang xem và cùng thứ của ba tuần trước, để so sánh kỳ mở thưởng của đài.</li>
+            <li>Các nút tuần chuyển thẳng tới kỳ mở thưởng của <strong th:text="${station.name}">đài</strong> sớm hơn hoặc muộn hơn 1 hay 2 tuần; hết phạm vi lưu trữ thì dừng ở kỳ cũ nhất hoặc mới nhất.</li>
+            <li>Chọn một ngày bất kỳ trên lịch: trang sẽ mở kỳ của đài trong cùng tuần (T2 – Chủ nhật), hoặc kỳ gần nhất nếu tuần đó chưa có.</li>
+            <li>Chạm <strong>In vé dò</strong> trên từng bảng để in đúng kết quả của ngày đó.</li>
+            <li th:if="${sourceUrl != null and !#strings.isEmpty(sourceUrl)}">
+                Nguồn đối chiếu: <a th:href="${sourceUrl}" target="_blank" rel="noopener noreferrer">xem nguồn</a>
+            </li>
+        </ul>
+    </section>
+
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

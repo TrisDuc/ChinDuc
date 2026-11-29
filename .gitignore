@@ -1,0 +1,108 @@
+
+# ==============================
+# Documentation / Local files
+# ==============================
+HELP.md
+
+# ==============================
+# Java / Maven
+# ==============================
+target/
+*.class
+
+# Keep Maven Wrapper JAR if required by the project
+# .mvn/wrapper/maven-wrapper.jar
+
+# ==============================
+# Spring Tool Suite / Eclipse
+# ==============================
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+# ==============================
+# IntelliJ IDEA
+# ==============================
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# ==============================
+# NetBeans
+# ==============================
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# ==============================
+# VS Code
+# ==============================
+.vscode/
+
+# ==============================
+# Build outputs
+# ==============================
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+/output/
+
+# ==============================
+# AWS SAM
+# ==============================
+.aws-sam/
+.sam/
+
+# ==============================
+# AWS local credentials
+# ==============================
+.aws/
+.aws-config
+.aws-credentials
+
+# ==============================
+# Secrets / Environment
+# ==============================
+.env
+.env.*
+!.env.example
+
+key.txt
+secrets/
+credentials/
+
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+
+# ==============================
+# Logs
+# ==============================
+*.log
+logs/
+
+# ==============================
+# OS generated
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==============================
+# Temporary files
+# ==============================
+*.tmp
+*.temp
+*.swp
+*.bak
+*~
