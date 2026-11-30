@@ -188,7 +188,8 @@ public class StaticSiteGenerator {
         home.put("dienToan", dienToanDay(d));         // null nếu không game nào có kết quả hôm đó
         home.put("schedule", scheduleRows(d.getDayOfWeek()));
         home.put("picker", picker(d, "HOME", null));
-        home.put("dayNav", dayNav(cal, d, x -> homePath(x), "index.html"));
+        home.put("calendar", calendarConfig(cal, "ngay", d, null, "index.html", "ba miền"));
+        home.put("dayNav", dayNav(cal, d, StaticSiteGenerator::homePath, "index.html"));
         writePage("index", home, homePath(d), latest ? "index.html" : null);
 
         // --- Trang tổng hợp từng miền: tối đa 4 kỳ quay gần nhất (mới → cũ)
@@ -199,6 +200,7 @@ public class StaticSiteGenerator {
         Map<String, Object> mbPage = pageVars(common, d);
         mbPage.put("cards", mbDays);
         mbPage.put("picker", picker(d, "MB", null));
+        mbPage.put("calendar", calendarConfig(cal, "xsmb", d, null, "xsmb/index.html", "Miền Bắc"));
         mbPage.put("dayNav", dayNav(cal, d, x -> regionPath("xsmb", x), "xsmb/index.html"));
         writePage("xsmb", mbPage, regionPath("xsmb", d), latest ? "xsmb/index.html" : null);
 
@@ -222,6 +224,7 @@ public class StaticSiteGenerator {
         vars.put(region == Region.MT ? "mt" : "mn", first(days));
         vars.put("cards", days);
         vars.put("picker", picker(d, region.name(), null));
+        vars.put("calendar", calendarConfig(cal, slug, d, null, latestPath, regionTitle(region)));
         vars.put("dayNav", dayNav(cal, d, x -> regionPath(slug, x), latestPath));
         writePage(slug, vars, regionPath(slug, d), latest ? latestPath : null);
 

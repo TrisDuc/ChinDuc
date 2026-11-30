@@ -79,6 +79,8 @@
 
     <div class="results-layout">
         <div class="results-sidebar">
+            <!--/* Cột trái: lịch ở trên, danh sách đài ngay bên dưới */-->
+            <th:block th:replace="~{fragments/calendar :: calendar('ngay')}"></th:block>
             <th:block th:replace="~{fragments/navigation :: stationPicker(${picker})}"></th:block>
         </div>
 
@@ -111,12 +113,14 @@
 <!--                </th:block>-->
             </div>
 
+            <th:block th:replace="~{fragments/navigation :: dayNav(${dayNav})}"></th:block>
+
         </div>
 
     </div>
 
 
-
+    <th:block th:replace="~{fragments/calendar :: datePopup()}"></th:block>
 
     <th:block th:if="${schedule != null}">
         <th:block th:replace="~{fragments/results :: schedule(${schedule})}"></th:block>
