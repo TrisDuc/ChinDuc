@@ -38,6 +38,13 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Debug GitHub OIDC identifiers
+        run: |
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Repository ID: ${{ github.repository_id }}"
+          echo "Owner: ${{ github.repository_owner }}"
+          echo "Owner ID: ${{ github.repository_owner_id }}"
+
       - name: Check AWS Role ARN secret
         env:
           ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
