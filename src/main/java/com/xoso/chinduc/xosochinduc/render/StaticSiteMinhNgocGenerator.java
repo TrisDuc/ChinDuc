@@ -221,7 +221,6 @@ public class StaticSiteMinhNgocGenerator {
 
     private void renderDay(SiteCalendar cal, LocalDate d, Map<String, Object> common, Scope scope) throws IOException {
         boolean latest = d.equals(cal.latest());
-        List<LocalDate> all = cal.dates();
         boolean everything = scope == Scope.ALL;
 
         // Chỉ dựng (và chỉ gọi API cho) những miền mà phạm vi này cần. Mỗi miền dựng MỘT lần; trang chủ và trang tổng hợp
@@ -243,8 +242,7 @@ public class StaticSiteMinhNgocGenerator {
             home.put("dienToan", dienToanDay(d));         // null nếu không game nào có kết quả hôm đó
             home.put("schedule", scheduleRows(d.getDayOfWeek()));
             home.put("picker", picker(d, "HOME", null));
-            home.put("weekNav", weekNav(cal, all, d, x -> homePath(x), "index.html"));
-            home.put("calendar", calendarConfig(cal, "ngay", d, null, "index.html", "ba miền"));
+            home.put("dayNav", dayNav(cal, d, x -> homePath(x), "index.html"));
             writePage("index", home, homePath(d), latest ? "index.html" : null);
         }
 
@@ -253,8 +251,7 @@ public class StaticSiteMinhNgocGenerator {
             Map<String, Object> mbPage = pageVars(common, d);
             mbPage.put("cards", cardsOf(mbView));
             mbPage.put("picker", picker(d, "MB", null));
-            mbPage.put("weekNav", weekNav(cal, all, d, x -> regionPath("xsmb", x), "xsmb/index.html"));
-            mbPage.put("calendar", calendarConfig(cal, "xsmb", d, null, "xsmb/index.html", "Miền Bắc"));
+            mbPage.put("dayNav", dayNav(cal, d, x -> regionPath("xsmb", x), "xsmb/index.html"));
             writePage("xsmb", mbPage, regionPath("xsmb", d), latest ? "xsmb/index.html" : null);
         }
 
@@ -284,8 +281,7 @@ public class StaticSiteMinhNgocGenerator {
         vars.put(region == Region.MT ? "mt" : "mn", first(days));
         vars.put("cards", days);
         vars.put("picker", picker(d, region.name(), null));
-        vars.put("weekNav", weekNav(cal, cal.dates(), d, x -> regionPath(slug, x), latestPath));
-        vars.put("calendar", calendarConfig(cal, slug, d, null, latestPath, regionTitle(region)));
+        vars.put("dayNav", dayNav(cal, d, x -> regionPath(slug, x), latestPath));
         writePage(slug, vars, regionPath(slug, d), latest ? latestPath : null);
 
         for (String station : stationNames) {
@@ -507,6 +503,46 @@ public class StaticSiteMinhNgocGenerator {
     }
 
     // ---------------------------------------------------------------- điều hướng
+
+    /** Mỗi trang 3 miền / từng miền chỉ có ngày đang xem + chừng này nút dẫn tới các hôm trước (hôm qua, hôm kia, 3 ngày trước). */
+    private static final int DAY_NAV_BACK = 3;
+
+    /**
+     * Khối điều hướng ngày đơn giản cho trang 3 miền và trang từng miền (thay thanh tuần + lịch): ngày đang xem (thường là hôm nay)
+     * và {@value #DAY_NAV_BACK} nút tới các ngày liền trước. Chỉ trỏ tới ngày CÓ trang trong phạm vi {@link SiteCalendar#dates()}
+     * (ngày cũ hơn phạm vi → nút mờ, không có liên kết chết). Trang cũ có thêm liên kết "Về hôm nay" tới đường dẫn mới nhất.
+     * Không còn bản sao ở cuối trang.
+     *
+     * @param pathOf     đường dẫn (tính từ gốc site) của trang lịch sử cho một ngày
+     * @param latestPath đường dẫn cố định của trang mới nhất
+     */
+    private Map<String, Object> dayNav(SiteCalendar cal, LocalDate current, Function<LocalDate, String> pathOf, String latestPath) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("iso", current.format(ISO));
+        m.put("weekday", weekdayName(current.getDayOfWeek()));
+        m.put("display", current.format(DATE_DISPLAY));
+        m.put("latest", current.equals(cal.latest()));
+        m.put("latestPath", latestPath);
+
+        List<LocalDate> available = cal.dates();
+        List<Map<String, Object>> prev = new ArrayList<>();
+        for (int i = 1; i <= DAY_NAV_BACK; i++) {
+            LocalDate target = current.minusDays(i);
+            long ago = java.time.temporal.ChronoUnit.DAYS.between(target, cal.latest());   // so với HÔM NAY, không phải trang đang xem
+            String label = ago == 1 ? "Hôm qua" : (ago == 2 ? "Hôm kia" : ago + " ngày trước");
+            boolean exists = available.contains(target);
+            String when = weekdayName(target.getDayOfWeek()) + ", " + target.format(DATE_DISPLAY);
+            Map<String, Object> it = new LinkedHashMap<>();
+            it.put("label", label);
+            it.put("date", target.format(DATE_DISPLAY));
+            it.put("disabled", !exists);
+            it.put("path", exists ? pathOf.apply(target) : null);
+            it.put("title", exists ? label + " → " + when : label + ": " + when + " (chưa có trang)");
+            prev.add(it);
+        }
+        m.put("prev", prev);
+        return m;
+    }
 
     /**
      * Thanh điều hướng tuần. {@code candidates} là các ngày CÓ trang (mọi ngày trong phạm vi, hoặc riêng các ngày một đài mở

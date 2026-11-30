@@ -22,13 +22,11 @@
 
     <div class="results-layout">
         <div class="results-sidebar">
-            <!--/* Cột trái: lịch ở trên, danh sách đài ngay bên dưới */-->
-            <th:block th:replace="~{fragments/calendar :: calendar('xsmb')}"></th:block>
             <th:block th:replace="~{fragments/navigation :: stationPicker(${picker})}"></th:block>
         </div>
 
         <div class="results-content">
-            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía trên bảng kết quả')}"></th:block>
+            <th:block th:replace="~{fragments/navigation :: dayNav(${dayNav})}"></th:block>
 
             <!--/* Đúng một bảng: kết quả của ngày đang xem (không lấy ngày khác thay thế) */-->
             <div class="results">
@@ -38,11 +36,9 @@
                 <p class="empty" th:if="${#lists.isEmpty(cards)}">Chưa có dữ liệu kết quả miền Bắc cho ngày này.</p>
             </div>
 
-            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía dưới bảng kết quả')}"></th:block>
         </div>
     </div>
 
-    <th:block th:replace="~{fragments/calendar :: datePopup()}"></th:block>
 
     <section class="panel notes" aria-labelledby="notes-title">
         <h2 class="panel__title" id="notes-title">Ghi chú</h2>

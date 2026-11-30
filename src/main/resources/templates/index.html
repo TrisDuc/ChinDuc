@@ -79,14 +79,11 @@
 
     <div class="results-layout">
         <div class="results-sidebar">
-            <!--/* Cột trái: lịch ở trên, danh sách đài ngay bên dưới */-->
-            <th:block th:replace="~{fragments/calendar :: calendar('ngay')}"></th:block>
-
             <th:block th:replace="~{fragments/navigation :: stationPicker(${picker})}"></th:block>
         </div>
 
         <div class="results-content">
-            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía trên bảng kết quả')}"></th:block>
+            <th:block th:replace="~{fragments/navigation :: dayNav(${dayNav})}"></th:block>
 
             <nav class="jump" aria-label="Đến nhanh">
                 <a href="#mb" data-goto="MB" th:if="${mb != null}">Miền Bắc</a>
@@ -114,12 +111,10 @@
 <!--                </th:block>-->
             </div>
 
-            <th:block th:replace="~{fragments/navigation :: weekNav(${weekNav}, 'phía dưới bảng kết quả')}"></th:block>
         </div>
 
     </div>
 
-    <th:block th:replace="~{fragments/calendar :: datePopup()}"></th:block>
 
 
 

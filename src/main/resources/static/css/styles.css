@@ -644,7 +644,7 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
 }
 
 @media print {
-  .main-nav, .cal, .check, .site-header__check, .rcard__tools, .day-strip, .jump, .skip-link, .notfound__actions, .weeknav, .stations, .cal-pop { display: none !important; }
+  .main-nav, .cal, .check, .site-header__check, .rcard__tools, .day-strip, .jump, .skip-link, .notfound__actions, .weeknav, .daynav, .stations, .cal-pop { display: none !important; }
   body { padding-bottom: 0; background: #fff; }
   .results-sidebar { display: none !important; }
   .results-layout { display: block !important; }
@@ -969,6 +969,138 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
   .weeknav { margin-inline: 0; padding-inline: 0; overflow: visible; }
   .weeknav__list { min-width: 0; width: 100%; }
   .weeknav__btn { min-width: 4.4rem; }
+}
+
+/* ---------- Day navigation ---------- */
+.daynav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .6rem .8rem;
+  margin-bottom: .9rem;
+}
+
+.daynav__now {
+  display: inline-flex;
+  align-items: center;
+  gap: .55rem;
+  min-height: 3rem;
+  padding: .3rem 1rem;
+  border: 1.5px solid var(--red);
+  border-radius: var(--radius-sm);
+  background: var(--red-soft);
+  font-weight: 800;
+}
+
+.daynav__tag {
+  padding: .1rem .55rem;
+  border-radius: 999px;
+  background: var(--red);
+  color: #fff;
+  font-size: .75rem;
+  letter-spacing: .02em;
+}
+
+.daynav__date {
+  font-size: 1.0625rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 3 nút ngày: luôn nằm cùng một hàng */
+.daynav__list {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: .4rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.daynav__item {
+  display: flex;
+  flex: 0 0 auto;
+  width: 7rem;
+  min-width: 0;
+}
+
+.daynav__btn {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: .3rem .5rem;
+  box-sizing: border-box;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  color: var(--ink);
+  text-decoration: none;
+  line-height: 1.15;
+}
+
+a.daynav__btn:hover {
+  border-color: var(--red);
+  background: var(--red-soft);
+}
+
+.daynav__label {
+  font-size: .8125rem;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.daynav__sub {
+  font-size: .6875rem;
+  font-weight: 600;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+
+.daynav__btn.is-disabled {
+  opacity: .4;
+  cursor: not-allowed;
+  background: transparent;
+}
+
+.daynav__today {
+  align-self: center;
+  color: var(--red-ink);
+  font-size: .875rem;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* Mobile */
+@media (max-width: 639.98px) {
+  .daynav__now {
+    width: 100%;
+    justify-content: center;
+    box-sizing: border-box;
+  }
+
+  .daynav__list {
+    width: 100%;
+    flex: 1 1 100%;
+    gap: .4rem;
+  }
+
+  .daynav__item {
+    flex: 1 1 0;
+    width: auto;
+  }
+
+  .daynav__btn {
+    width: 100%;
+  }
+
+  .daynav__today {
+    margin-top: .2rem;
+  }
 }
 
 /* ---------- Thẻ một đài (xem ảnh tham chiếu): tiêu đề đỏ, ĐB và giải tám nổi bật, bảng loto cạnh bảng giải ---------- */

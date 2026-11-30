@@ -45,6 +45,27 @@
     </ul>
 </nav>
 
+<!--/* Trang 3 miền và trang từng miền: ngày đang xem (mặc định là hôm nay) + 3 nút dẫn tới 3 hôm trước đó (mỗi nút chỉ ghi ngày dd/mm/yyyy).
+     Không lịch, không popup, không JavaScript.
+     nav: {iso, weekday, display, latest (bool), latestPath, prev[{label, date, title, path, disabled}]} — path tính từ gốc site. */-->
+<nav th:fragment="dayNav(nav)" class="daynav" aria-label="Chọn ngày xem kết quả">
+    <p class="daynav__now">
+        <span class="daynav__tag" th:text="${nav.latest} ? 'Hôm nay' : 'Đang xem'">Hôm nay</span>
+        <time class="daynav__date" th:datetime="${nav.iso}" th:text="${nav.weekday} + ', ' + ${nav.display}">Thứ Tư, 21/10/2026</time>
+    </p>
+    <ul class="daynav__list">
+        <li th:each="it : ${nav.prev}" class="daynav__item">
+            <a class="daynav__btn" th:if="${!it.disabled}" th:href="(${basePath} ?: '') + ${it.path}" href="#" th:title="${it.title}">
+                <span class="daynav__label" th:text="${it.date}">20/10/2026</span>
+            </a>
+            <span class="daynav__btn is-disabled" th:if="${it.disabled}" aria-disabled="true" th:title="${it.title}">
+                <span class="daynav__label" th:text="${it.date}">20/10/2026</span>
+            </span>
+        </li>
+    </ul>
+    <a class="daynav__today" th:if="${!nav.latest}" th:href="(${basePath} ?: '') + ${nav.latestPath}" href="#">Về hôm nay</a>
+</nav>
+
 <section th:fragment="stationPicker(p)" class="stations" aria-labelledby="stations-title">
     <!--/* Màn hình hẹp: app.js hiện nút menu (≡) và gập danh sách đài lại; màn hình rộng hoặc tắt JS: danh sách luôn hiện. */-->
     <div class="stations__bar">
@@ -83,7 +104,7 @@
                 <li th:if="${g.allPath != null}" data-station-item th:data-region-title="${g.title}">
                     <a class="station-chip station-chip--all" th:href="(${basePath} ?: '') + ${g.allPath}" href="#"
                        th:classappend="${g.allCurrent} ? 'is-current'" th:aria-current="${g.allCurrent} ? 'page' : null"
-                       th:text="${g.allLabel != null} ? ${g.allLabel} : 'Tất cả đài'">Tất cả đài</a>
+                       th:text="${g.allLabel != null} ? ${g.allLabel} : |Xổ Số ${g.title}|">Xổ Số Miền Nam</a>
                 </li>
                 <li th:each="s : ${g.items}" data-station-item>
                     <a class="station-chip" th:href="(${basePath} ?: '') + ${s.path}" href="#"
