@@ -16,6 +16,8 @@ concurrency:
   group: xoso-chinduc-${{ github.ref }}
   cancel-in-progress: false
 
+
+
 jobs:
   build-validate-deploy:
     name: Build, validate and deploy
@@ -35,6 +37,18 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
+
+      - name: Check AWS Role ARN secret
+        env:
+          ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+        run: |
+          if [ -z "$ROLE_ARN" ]; then
+            echo "::error::AWS_ROLE_ARN is missing or empty"
+            exit 1
+          fi
+          
+          echo "AWS_ROLE_ARN is configured"
+          echo "Role ARN: $ROLE_ARN"
 
       - name: Set up AWS SAM CLI
         uses: aws-actions/setup-sam@v3
