@@ -711,7 +711,10 @@ public class StaticSiteMinhNgocGenerator {
             Map<String, Object> g = new LinkedHashMap<>();
             g.put("title", regionTitle(r));
             g.put("region", r.name());
-            g.put("allPath", regionPath(regionSlug, d));
+            // Dẫn tới ngày MỚI NHẤT có dữ liệu của miền (≤ ngày đang xem), không phải luôn ngày d.
+            // Tránh 404 / trang trống khi miền kia chưa quay hoặc chưa có kết quả ngày đang xem
+            // (vd đang xem XSMN 02/12 thì "Xổ Số Miền Trung" phải về xsmt/.../01/ nếu 02 chưa có MT).
+            g.put("allPath", latestPageWithData(r.name(), regionSlug, d, LocalDate.now(VN_ZONE)));
             g.put("allCurrent", r.name().equals(scope) && currentStationSlug == null);
             g.put("open", home || r.name().equals(scope));
             g.put("items", items);
