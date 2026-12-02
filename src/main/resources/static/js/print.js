@@ -4,7 +4,7 @@
    nút "2 số cuối / 3 số cuối"), đặt trong .print-sheet (ẩn trên màn hình, chỉ hiện khi in).
    Thông tin đại lý, preset trình bày, thứ tự đài và đảo giải Miền Bắc nằm ở trang "Cài đặt vé dò" (cai-dat-in.html),
    lưu trong localStorage (không cần đăng nhập) và dùng chung với Preview qua print-core.js.
-   Tệp này chỉ còn lo: đọc dữ liệu từ thẻ kết quả, popup chọn 4/6/1 và gọi in. */
+   Tệp này chỉ còn lo: đọc dữ liệu từ thẻ kết quả, popup chọn 4/6/1, xem trước bản in và gọi in. */
 (function () {
   'use strict';
 
@@ -177,10 +177,13 @@
         '<div class="print-pop__opts" role="radiogroup" aria-label="Số bảng in trên mỗi tờ A4">' + opts + '</div>' +
         '<div class="print-pop__cfg">' +
         '<p class="print-pop__preset" data-pp-preset></p>' +
+        '<span class="print-pop__cfg-actions">' +
+        '<button type="button" class="print-pop__cfg-link print-pop__cfg-btn" data-pp-preview>Xem trước bản in</button>' +
         '<a class="print-pop__cfg-link" data-pp-settings href="cai-dat-in.html">Cài đặt vé dò</a>' +
+        '</span>' +
         '</div>' +
         '<ul class="print-pop__help">' +
-        '<li>Chọn loại bản in vé dò và nhấn nút <strong>In</strong>.</li>' +
+        '<li>Chọn loại bản in vé dò và nhấn nút <strong>In</strong>; bấm <strong>Xem trước bản in</strong> để xem tờ A4 trước khi in.</li>' +
         '<li>Tên đại lý, chân vé, kiểu trình bày và thứ tự đài chỉnh trong <strong>Cài đặt vé dò</strong> (lưu ngay trên trình duyệt này, không cần đăng nhập).</li>' +
         '<li>Mỗi bảng là một bản sao của kết quả đang xem, có đường cắt nét đứt để tách ra.</li>' +
         '</ul>' +
@@ -202,6 +205,7 @@
     d.addEventListener('click', function (e) {
       if (e.target === d) { d.close(); return; }                       // bấm ra ngoài
       if (e.target.closest('[data-pp-cancel]')) { d.close(); return; }
+      if (e.target.closest('[data-pp-preview]')) { openPreview(pickedPerPage(d)); return; }
       if (e.target.closest('[data-pp-go]')) {
         var n = pickedPerPage(d);
         try {
@@ -214,6 +218,89 @@
     });
     document.body.appendChild(d);
     return d;
+  }
+
+  /* ---------- Xem trước bản in ----------
+     Dựng đúng tờ A4 sẽ in (cùng P.buildSheet, cùng cấu hình đang lưu, cùng dữ liệu của thẻ đang in) rồi thu nhỏ vừa khung —
+     bố cục bên trong không đổi. Mở chồng lên popup chọn kiểu in; "Quay lại" về popup đó, "In" in luôn với kiểu đang chọn. */
+  var preview = null;
+
+  function fitPreview() {
+    if (!preview || !preview.open) return;
+    var page = $('[data-pv-page]', preview), stage = $('[data-pv-stage]', preview), sheet = page.firstChild;
+    if (!sheet) return;
+    var body = stage.parentNode, bs = window.getComputedStyle(body);
+    var avail = body.clientWidth - parseFloat(bs.paddingLeft) - parseFloat(bs.paddingRight);
+    var w = sheet.offsetWidth, h = sheet.offsetHeight;
+    if (!w || !h || !avail) return;
+    var maxH = Math.max(240, window.innerHeight - 250);               // chừa chỗ cho tiêu đề, chú thích và nút
+    var s = Math.min(avail / w, maxH / h, 1);                        // vừa cả bề rộng lẫn chiều cao: thấy trọn tờ A4
+    page.style.transform = 'scale(' + s.toFixed(4) + ')';
+    stage.style.width = Math.floor(w * s) + 'px';
+    stage.style.height = Math.floor(h * s) + 'px';
+  }
+
+  function buildPreview() {
+    var d = el('dialog', 'print-pop print-prev');
+    d.setAttribute('aria-labelledby', 'print-prev-title');
+    d.innerHTML =
+        '<div class="print-pop__box">' +
+        '<header class="print-pop__head">' +
+        '<h2 id="print-prev-title" class="print-pop__title">Xem trước bản in</h2>' +
+        '<button type="button" class="print-pop__close" data-pv-close aria-label="Đóng">×</button>' +
+        '</header>' +
+        '<div class="print-pop__body">' +
+        '<p class="print-pop__for" data-pv-for></p>' +
+        '<div class="ps-stage" data-pv-stage><div class="ps-stage__page" data-pv-page></div></div>' +
+        '<p class="print-prev__note" data-pv-note></p>' +
+        '</div>' +
+        '<footer class="print-pop__foot">' +
+        '<span class="print-prev__hint">Đúng kết quả của thẻ đang in; đường nét đứt là chỗ cắt.</span>' +
+        '<span class="print-pop__btns">' +
+        '<button type="button" class="btn" data-pv-go>In</button>' +
+        '<button type="button" class="btn btn--ghost" data-pv-close>Quay lại</button>' +
+        '</span>' +
+        '</footer>' +
+        '</div>';
+    d.addEventListener('click', function (e) {
+      if (e.target === d || e.target.closest('[data-pv-close]')) { d.close(); return; }
+      if (e.target.closest('[data-pv-go]')) {
+        d.close();
+        var go = dialog && $('[data-pp-go]', dialog);
+        if (go) go.click();                                          // dùng đúng đường in (và lưu tùy chọn) của popup chính
+      }
+    });
+    window.addEventListener('resize', fitPreview);
+    document.body.appendChild(d);
+    return d;
+  }
+
+  function openPreview(n) {
+    var data = target ? readCard(target) : null;
+    if (!data || !LAYOUTS[n]) return;
+    var cfg = P.loadConfig().config;
+    var sheet = P.buildSheet(data, n, cfg);
+    if (!sheet) return;
+    sheet.classList.add('is-preview');
+    if (!preview) preview = buildPreview();
+
+    var page = $('[data-pv-page]', preview);
+    page.textContent = '';
+    page.style.transform = '';
+    page.appendChild(sheet);
+    $('[data-pv-for]', preview).textContent = data.name + ' · ' + data.dd + '/' + data.mm + '/' + data.yyyy;
+    var S = P.resolveSettings(cfg, data.region, n);
+    var note = $('[data-pv-note]', preview);
+    note.textContent = '';
+    note.appendChild(el('span', null, S.region.title + ' · ' + S.size.label + ' — kiểu: '));
+    note.appendChild(el('strong', null, S.preset.name));
+
+    if (preview.showModal) preview.showModal(); else preview.setAttribute('open', '');
+    fitPreview();
+    requestAnimationFrame(fitPreview);
+    P.warmFonts().then(fitPreview);                                  // font số Giải 8 tải xong có thể đổi kích thước chữ
+    var close = $('[data-pv-go]', preview);
+    if (close) close.focus();
   }
 
   function openDialog(card) {
