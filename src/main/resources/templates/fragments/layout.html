@@ -19,7 +19,8 @@
 <th:block th:fragment="htmlHead(pageTitle, pageDescription)">
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"/>
-    <meta name="theme-color" content="#C8191F"/>
+    <meta name="theme-color" content="#C8191F" media="(prefers-color-scheme: light)"/>
+    <meta name="theme-color" content="#6E0D12" media="(prefers-color-scheme: dark)"/>
     <meta name="robots" content="noindex" th:if="${demo}"/>
     <title th:text="${pageTitle}">Xổ Số Chín Đức</title>
     <meta name="description" th:content="${pageDescription}" content="Kết quả xổ số kiến thiết ba miền Bắc, Trung, Nam."/>
@@ -45,11 +46,18 @@
 </th:block>
 
 <!--/* ============ HEADER ============
-     active: 'HOME' | 'MB' | 'MT' | 'MN'  (trạng thái ban đầu do máy chủ đặt; ở trang chủ app.js cập nhật lại theo ?region=)
-     Trên điện thoại thanh .main-nav được CSS đặt cố định ở đáy màn hình (tầm với của ngón cái);
-     từ máy tính bảng trở lên nó nằm ngang trong header. Cùng một khối HTML, không nhân đôi. */-->
-<header th:fragment="siteHeader(active)" class="site-header">
-    <!--/* Dải xanh lá như thanh địa chỉ dưới cùng của biển hiệu: địa chỉ + số điện thoại (bấm để gọi). Dữ liệu: shop (render/SiteInfo.java). */-->
+     active: 'HOME' | 'MB' | 'MT' | 'MN' | 'SETTINGS'  (trạng thái ban đầu do máy chủ đặt; ở trang chủ app.js KHÔNG đổi trạng thái này —
+     chuyển miền ngay trên trang là việc của khối "Đến nhanh" (.jump), không phải của thanh điều hướng chính).
+
+     Gồm ba khu vực cùng một hệ màu đỏ (đậm → nhạt): dải liên hệ (.topstrip) → thanh thương hiệu (.site-header__bar) → thanh điều hướng chính (.main-nav).
+     Dải liên hệ nằm NGOÀI <header> nên cuộn đi khi người dùng cuộn trang; <header class="site-header"> (thương hiệu + điều hướng) dính ở đầu màn hình.
+     Trên điện thoại .main-nav được CSS đặt cố định ở đáy màn hình (tầm với của ngón cái); từ máy tính bảng trở lên nó nằm ngang trong header.
+     Cùng một khối HTML, không nhân đôi.
+
+     navLatest (tuỳ chọn, do bên render đặt vào model): {mb, mt, mn} — đường dẫn (tính từ gốc site) tới trang kết quả MỚI NHẤT THỰC SỰ CÓ DỮ LIỆU của từng miền
+     (kỳ gần nhất có kết quả, kể cả hôm qua hay những ngày trước đó). Thiếu navLatest thì dùng trang "mới nhất" mặc định xsmb|xsmt|xsmn/index.html. */-->
+<th:block th:fragment="siteHeader(active)">
+    <!--/* Dải liên hệ: địa chỉ + số điện thoại (bấm để gọi). Dữ liệu: shop (render/SiteInfo.java). */-->
     <div class="topstrip">
         <div class="topstrip__inner container">
             <p class="topstrip__addr">
@@ -62,44 +70,70 @@
             </p>
         </div>
     </div>
-    <div class="site-header__bar container">
-        <a class="brand" th:href="(${basePath} ?: '') + 'index.html'" href="#" th:aria-label="|${shop.kicker} ${shop.name} — về trang chủ|">
-            <span class="brand__badge" aria-hidden="true">
-                <img class="brand__mascot" th:src="(${basePath} ?: '') + 'images/than-tai.png'" src="../../static/images/than-tai.png" alt="" width="231" height="392"/>
-            </span>
-            <span class="brand__text">
-                <span class="brand__kicker" th:text="${shop.kicker}">Đại lý vé số</span>
-                <span class="brand__name" th:text="${shop.name}">Chín Đức</span>
-            </span>
-        </a>
-        <p class="site-header__tagline"><strong th:text="${shop.taglineLead}">Chuyên sỉ &amp; lẻ</strong> <span th:text="${shop.taglineRest}">– đổi số trúng lớn các tỉnh</span></p>
-        <a class="site-header__check" href="#do-ve" data-check-link hidden>Dò vé</a>
-    </div>
-    <nav class="main-nav" aria-label="Điều hướng chính">
-        <ul class="main-nav__list container">
-            <li>
-                <a th:href="(${basePath} ?: '') + 'index.html'" href="#" data-nav="HOME"
-                   th:classappend="${active == 'HOME'} ? 'is-active'"
-                   th:aria-current="${active == 'HOME'} ? 'page' : null">Trang chủ</a>
-            </li>
-            <li>
-                <a th:href="(${basePath} ?: '') + 'xsmb/index.html'" href="#" data-nav="MB"
-                   th:classappend="${active == 'MB'} ? 'is-active'"
-                   th:aria-current="${active == 'MB'} ? 'page' : null">Miền Bắc</a>
-            </li>
-            <li>
-                <a th:href="(${basePath} ?: '') + 'xsmt/index.html'" href="#" data-nav="MT"
-                   th:classappend="${active == 'MT'} ? 'is-active'"
-                   th:aria-current="${active == 'MT'} ? 'page' : null">Miền Trung</a>
-            </li>
-            <li>
-                <a th:href="(${basePath} ?: '') + 'xsmn/index.html'" href="#" data-nav="MN"
-                   th:classappend="${active == 'MN'} ? 'is-active'"
-                   th:aria-current="${active == 'MN'} ? 'page' : null">Miền Nam</a>
-            </li>
-        </ul>
-    </nav>
-</header>
+
+    <header class="site-header">
+        <div class="site-header__bar container">
+            <a class="brand" th:href="(${basePath} ?: '') + 'index.html'" href="#" th:aria-label="|${shop.kicker} ${shop.name} — về trang chủ|">
+                <span class="brand__badge" aria-hidden="true">
+                    <img class="brand__mascot" th:src="(${basePath} ?: '') + 'images/than-tai.png'" src="../../static/images/than-tai.png" alt="" width="231" height="392"/>
+                </span>
+                <span class="brand__text">
+                    <span class="brand__kicker" th:text="${shop.kicker}">Đại lý vé số</span>
+                    <span class="brand__name" th:text="${shop.name}">Chín Đức</span>
+                </span>
+            </a>
+            <p class="site-header__tagline"><strong th:text="${shop.taglineLead}">Chuyên sỉ &amp; lẻ</strong> <span th:text="${shop.taglineRest}">– đổi số trúng lớn các tỉnh</span></p>
+            <a class="site-header__check" href="#do-ve" data-check-link hidden>
+                <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m21 21-4.35-4.35" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                Dò vé
+            </a>
+        </div>
+        <nav class="main-nav" aria-label="Điều hướng chính">
+            <ul class="main-nav__list container">
+                <li>
+                    <a th:href="(${basePath} ?: '') + 'index.html'" href="#" data-nav="HOME"
+                       th:classappend="${active == 'HOME'} ? 'is-active'"
+                       th:aria-current="${active == 'HOME'} ? 'page' : null">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22V12h6v10" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Trang chủ</span>
+                    </a>
+                </li>
+                <li>
+                    <a th:href="(${basePath} ?: '') + (${navLatest != null and navLatest.mb != null} ? ${navLatest.mb} : 'xsmb/index.html')" href="#" data-nav="MB"
+                       th:classappend="${active == 'MB'} ? 'is-active'"
+                       th:aria-current="${active == 'MB'} ? 'page' : null">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                        <span>Miền Bắc</span>
+                    </a>
+                </li>
+                <li>
+                    <a th:href="(${basePath} ?: '') + (${navLatest != null and navLatest.mt != null} ? ${navLatest.mt} : 'xsmt/index.html')" href="#" data-nav="MT"
+                       th:classappend="${active == 'MT'} ? 'is-active'"
+                       th:aria-current="${active == 'MT'} ? 'page' : null">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                        <span>Miền Trung</span>
+                    </a>
+                </li>
+                <li>
+                    <a th:href="(${basePath} ?: '') + (${navLatest != null and navLatest.mn != null} ? ${navLatest.mn} : 'xsmn/index.html')" href="#" data-nav="MN"
+                       th:classappend="${active == 'MN'} ? 'is-active'"
+                       th:aria-current="${active == 'MN'} ? 'page' : null">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M3 10h18" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+                        <span>Miền Nam</span>
+                    </a>
+                </li>
+                <li>
+                    <a th:href="(${basePath} ?: '') + 'cai-dat-in.html'" href="#" data-nav="SETTINGS"
+                       th:classappend="${active == 'SETTINGS'} ? 'is-active'"
+                       th:aria-current="${active == 'SETTINGS'} ? 'page' : null">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v8H6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                        <span>Cài đặt vé dò</span>
+                    </a>
+                </li>
+            </ul>
+        </nav>
+    </header>
+</th:block>
 
 <!--/* ============ DẢI CẢNH BÁO DỮ LIỆU DEMO ============
      Hiện khi LotteryResultProvider.isDemo() == true (SampleResultProvider). Nguồn dữ liệu thật trả false -> dải tự biến mất. */-->
@@ -169,24 +203,36 @@
 
 <!--/* ============ Ô DÒ VÉ ============
      Chỉ hiện khi bật JavaScript (thuộc tính hidden được app.js gỡ). Dò ngay trên trình duyệt,
-     đối chiếu với các bảng kết quả đang có trong trang — không gửi dữ liệu đi đâu. */-->
+     đối chiếu với các bảng kết quả đang có trong trang — không gửi dữ liệu đi đâu.
+     Các nút "Thử nhanh" ([data-sample]) do app.js dựng từ chính kết quả đang hiển thị (số giải đặc biệt của từng độ dài vé + một số không trúng),
+     không có số cứng trong HTML. */-->
 <section th:fragment="checkform()" class="check" id="do-ve" aria-labelledby="do-ve-title" data-check hidden>
-    <h2 class="check__title" id="do-ve-title">Dò vé số</h2>
-    <form class="check__form" data-check-form novalidate="novalidate">
-        <div class="field field--ticket">
-            <label for="check-ticket">Số vé</label>
-            <input id="check-ticket" name="ticket" type="text" inputmode="numeric" autocomplete="off"
-                   pattern="[0-9]*" maxlength="6" placeholder="Miền Bắc 5 số, miền Trung/Nam 6 số"/>
+    <div class="check__head">
+        <h2 class="check__title" id="do-ve-title">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m21 21-4.35-4.35" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+            Dò vé số
+        </h2>
+        <div class="check__samples" data-check-samples hidden>
+            <span class="check__samples-label">Thử nhanh:</span>
         </div>
-        <div class="field field--station">
-            <label for="check-station">Đài</label>
-            <select id="check-station" name="station" data-check-station>
-                <option value="all">Tất cả đài trên trang</option>
-            </select>
-        </div>
-        <button class="btn" type="submit">Dò kết quả</button>
-    </form>
-    <div class="check__result" role="status" aria-live="polite" data-check-result></div>
+    </div>
+    <div class="check__body">
+        <form class="check__form" data-check-form novalidate="novalidate">
+            <div class="field field--ticket">
+                <label for="check-ticket">Số vé của bạn</label>
+                <input id="check-ticket" name="ticket" type="text" inputmode="numeric" autocomplete="off"
+                       pattern="[0-9]*" maxlength="6" placeholder="Miền Bắc 5 số, miền Trung/Nam 6 số"/>
+            </div>
+            <div class="field field--station">
+                <label for="check-station">Đài mở thưởng</label>
+                <select id="check-station" name="station" data-check-station>
+                    <option value="all">Tất cả đài trên trang</option>
+                </select>
+            </div>
+            <button class="btn" type="submit">Dò kết quả</button>
+        </form>
+        <div class="check__result" role="status" aria-live="polite" data-check-result></div>
+    </div>
 </section>
 
 </body>

@@ -21,7 +21,6 @@
         <p class="page-head__date">
             <time th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Tư, 21/10/2026</time>
             <span th:text="'· ' + ${station.regionTitle}">· Miền Nam</span>
-            <span th:if="${station.code != null}" th:text="'· ' + ${station.code}">· XSCT</span>
         </p>
     </section>
 

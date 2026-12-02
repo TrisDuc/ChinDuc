@@ -11,6 +11,8 @@
   stationCode?, ticketCode?. Thiếu các trường này thì thẻ dùng biến cấp trang (drawDateDisplay, weekdayDisplay).
   code giải: DB, G1..G8. Thứ tự hàng trong prizeRows: Đặc biệt đầu tiên; thẻ MT/MN tự đảo ngược khi hiển thị (G8 → Đặc biệt), thẻ MB giữ nguyên.
   Số trúng luôn là String để giữ số 0 đứng đầu.
+  Mã đài (code), loại vé (ticketCode), stationCode và ký hiệu trúng (seriesCodes) KHÔNG còn hiển thị trên giao diện; chỉ còn là dữ liệu ẩn
+  (.st-code, .series — thuộc tính hidden) để print.js đọc khi in vé dò.
 -->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head><meta charset="UTF-8"/><title>Fragments — không mở trực tiếp</title></head>
@@ -72,8 +74,8 @@
                th:text="${p.numbers[0]}">25814</p>
             <p class="special__num special__num--empty"
                th:if="${p.numbers == null or #lists.isEmpty(p.numbers)}"><th:block th:replace="~{fragments/results :: waiting('Đang cập nhật', 'md')}"></th:block></p>
-            <div class="series" th:if="${r.seriesCodes != null and !#lists.isEmpty(r.seriesCodes)}">
-                <span class="series__label">Ký hiệu trúng</span>
+            <!--/* Ký hiệu trúng KHÔNG hiển thị cho người xem. Danh sách vẫn nằm trong HTML (hidden) chỉ vì print.js đọc .series__list li để in vé dò miền Bắc. */-->
+            <div class="series" hidden aria-hidden="true" th:if="${r.seriesCodes != null and !#lists.isEmpty(r.seriesCodes)}">
                 <ul class="series__list">
                     <li th:each="c : ${r.seriesCodes}" th:text="${c}">11KC</li>
                 </ul>
@@ -183,7 +185,8 @@
                     <th scope="col" class="corner">Giải</th>
                     <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-name="${s.name}">
                         <span class="st-name" th:text="${s.name}">Bình Định</span>
-                        <small class="st-code" th:if="${s.code != null}"
+                        <!--/* Mã đài / loại vé không hiển thị. Vẫn để trong HTML (hidden) vì print.js đọc phần sau dấu · làm mã vé khi in. */-->
+                        <small class="st-code" hidden aria-hidden="true" th:if="${s.code != null}"
                                th:text="${s.ticketCode != null} ? ${s.code} + ' · ' + ${s.ticketCode} : ${s.code}">XSBDI</small>
                     </th>
                 </tr>
@@ -226,8 +229,6 @@
             <h2 class="rcard__title" th:text="|Kết quả xổ số ${r.title}|">Kết quả xổ số Cần Thơ</h2>
             <p class="rcard__sub">
                 <span th:text="${r.weekdayDisplay} + ', ' + ${r.drawDateDisplay}">Thứ Tư, 21/10/2026</span>
-                <span th:if="${r.stationCode != null}"
-                      th:text="'· ' + ${r.stationCode} + (${r.ticketCode != null} ? ' · Loại vé ' + ${r.ticketCode} : '')">· XSCT · Loại vé K3T10</span>
             </p>
         </div>
         <div class="rcard__state">
@@ -269,7 +270,8 @@
                     <th scope="col" class="corner">Giải</th>
                     <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-name="${s.name}">
                         <span class="st-name" th:text="${s.name}">Cần Thơ</span>
-                        <small class="st-code" th:if="${s.code != null}"
+                        <!--/* Mã đài / loại vé không hiển thị (xem ghi chú ở multiCard). */-->
+                        <small class="st-code" hidden aria-hidden="true" th:if="${s.code != null}"
                                th:text="${s.ticketCode != null} ? ${s.code} + ' · ' + ${s.ticketCode} : ${s.code}">XSCT · K3T10</small>
                     </th>
                 </tr>

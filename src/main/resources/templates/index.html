@@ -33,45 +33,42 @@
             <time th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Năm, 22/10/2026</time>
         </p>
 
-        <!--/* Đài mở thưởng trong ngày: lấy từ LỊCH MỞ THƯỞNG (biến schedule, đúng hàng của thứ đang xem) nên luôn đủ cả 3 miền,
-               không phụ thuộc miền nào đã có kết quả hay chưa. Chỉ khi không có schedule mới dùng dữ liệu kết quả (như cũ). */-->
-        <dl class="today" th:if="${schedule != null or mb != null or mt != null or mn != null or dienToan != null}">
+        <!--/* Today Strip — đài mở thưởng trong ngày, mỗi miền một ô. Dữ liệu: LỊCH MỞ THƯỞNG (biến schedule, đúng hàng của thứ đang xem) nên luôn đủ cả
+               3 miền, KHÔNG phụ thuộc miền nào đã có kết quả hay chưa (mb/mt/mn không quyết định miền nào hiện).
+               Chỉ khi trang không có schedule mới dùng dữ liệu kết quả làm dự phòng (như trước đây). */-->
+        <dl class="today-strip" th:if="${schedule != null or mb != null or mt != null or mn != null}">
             <th:block th:if="${schedule != null}">
                 <th:block th:each="s : ${schedule}" th:if="${#strings.equalsIgnoreCase(s.weekday, weekdayDisplay)}">
-                    <th:block th:if="${s.mb != null and !#strings.isEmpty(s.mb)}">
-                        <dt>Miền Bắc</dt>
-                        <dd th:text="${s.mb}">Bắc Ninh</dd>
-                    </th:block>
-                    <th:block th:if="${s.mt != null and !#lists.isEmpty(s.mt)}">
-                        <dt>Miền Trung</dt>
-                        <dd th:text="${#strings.listJoin(s.mt, ', ')}">Đà Nẵng, Khánh Hòa</dd>
-                    </th:block>
-                    <th:block th:if="${s.mn != null and !#lists.isEmpty(s.mn)}">
-                        <dt>Miền Nam</dt>
-                        <dd th:text="${#strings.listJoin(s.mn, ', ')}">Đồng Nai, Cần Thơ, Sóc Trăng</dd>
-                    </th:block>
+                    <div class="today-chip">
+                        <dt class="today-chip__region">Miền Bắc</dt>
+                        <dd class="today-chip__stations" th:text="${s.mb != null and !#strings.isEmpty(s.mb)} ? ${s.mb} : 'Chưa có lịch'">Bắc Ninh</dd>
+                    </div>
+                    <div class="today-chip">
+                        <dt class="today-chip__region">Miền Trung</dt>
+                        <dd class="today-chip__stations" th:text="${s.mt != null and !#lists.isEmpty(s.mt)} ? ${#strings.listJoin(s.mt, ', ')} : 'Chưa có lịch'">Đà Nẵng, Khánh Hòa</dd>
+                    </div>
+                    <div class="today-chip">
+                        <dt class="today-chip__region">Miền Nam</dt>
+                        <dd class="today-chip__stations" th:text="${s.mn != null and !#lists.isEmpty(s.mn)} ? ${#strings.listJoin(s.mn, ', ')} : 'Chưa có lịch'">Đồng Nai, Cần Thơ, Sóc Trăng</dd>
+                    </div>
                 </th:block>
             </th:block>
 
             <!--/* Dự phòng khi trang không có schedule: rút từ dữ liệu kết quả như trước */-->
             <th:block th:if="${schedule == null}">
-                <th:block th:if="${mb != null and mb.issuer != null}">
-                    <dt>Miền Bắc</dt>
-                    <dd th:text="${mb.issuer}">Hà Nội</dd>
-                </th:block>
-                <th:block th:if="${mt != null and mt.stations != null and !#lists.isEmpty(mt.stations)}">
-                    <dt>Miền Trung</dt>
-                    <dd><span th:each="s, st : ${mt.stations}" th:text="${s.name} + (${st.last} ? '' : ', ')">Bình Định, </span></dd>
-                </th:block>
-                <th:block th:if="${mn != null and mn.stations != null and !#lists.isEmpty(mn.stations)}">
-                    <dt>Miền Nam</dt>
-                    <dd><span th:each="s, st : ${mn.stations}" th:text="${s.name} + (${st.last} ? '' : ', ')">Tây Ninh, </span></dd>
-                </th:block>
+                <div class="today-chip" th:if="${mb != null and mb.issuer != null}">
+                    <dt class="today-chip__region">Miền Bắc</dt>
+                    <dd class="today-chip__stations" th:text="${mb.issuer}">Hà Nội</dd>
+                </div>
+                <div class="today-chip" th:if="${mt != null and mt.stations != null and !#lists.isEmpty(mt.stations)}">
+                    <dt class="today-chip__region">Miền Trung</dt>
+                    <dd class="today-chip__stations"><span th:each="s, st : ${mt.stations}" th:text="${s.name} + (${st.last} ? '' : ', ')">Bình Định, </span></dd>
+                </div>
+                <div class="today-chip" th:if="${mn != null and mn.stations != null and !#lists.isEmpty(mn.stations)}">
+                    <dt class="today-chip__region">Miền Nam</dt>
+                    <dd class="today-chip__stations"><span th:each="s, st : ${mn.stations}" th:text="${s.name} + (${st.last} ? '' : ', ')">Tây Ninh, </span></dd>
+                </div>
             </th:block>
-<!--            <th:block th:if="${dienToan != null}">-->
-<!--                <dt>Điện toán</dt>-->
-<!--                <dd><span th:each="g, st : ${dienToan.games}" th:text="${g.name} + (${st.last} ? '' : ', ')">Mega 6/45, </span></dd>-->
-<!--            </th:block>-->
         </dl>
     </section>
 

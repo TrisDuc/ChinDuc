@@ -46,24 +46,31 @@
 </nav>
 
 <!--/* Trang 3 miền và trang từng miền: ngày đang xem (mặc định là hôm nay) + 3 nút dẫn tới 3 hôm trước đó (mỗi nút chỉ ghi ngày dd/mm/yyyy).
-     Không lịch, không popup, không JavaScript.
+     Liên kết ngày là liên kết thật (không cần JavaScript). Nút "Chọn ngày" ([data-cal-open], ẩn cho tới khi calendar.js chạy) mở popup lịch dùng chung
+     của trang — để điện thoại / máy tính bảng, nơi lịch cố định ở cột bên bị ẩn, vẫn chọn được ngày bất kỳ; từ 1024px lịch đã hiện ở cột bên nên nút này ẩn đi.
      nav: {iso, weekday, display, latest (bool), latestPath, prev[{label, date, title, path, disabled}]} — path tính từ gốc site. */-->
 <nav th:fragment="dayNav(nav)" class="daynav" aria-label="Chọn ngày xem kết quả">
     <p class="daynav__now">
         <span class="daynav__tag" th:text="${nav.latest} ? 'Hôm nay' : 'Đang xem'">Hôm nay</span>
         <time class="daynav__date" th:datetime="${nav.iso}" th:text="${nav.weekday} + ', ' + ${nav.display}">Thứ Tư, 21/10/2026</time>
     </p>
-    <ul class="daynav__list">
-        <li th:each="it : ${nav.prev}" class="daynav__item">
-            <a class="daynav__btn" th:if="${!it.disabled}" th:href="(${basePath} ?: '') + ${it.path}" href="#" th:title="${it.title}">
-                <span class="daynav__label" th:text="${it.date}">20/10/2026</span>
-            </a>
-            <span class="daynav__btn is-disabled" th:if="${it.disabled}" aria-disabled="true" th:title="${it.title}">
-                <span class="daynav__label" th:text="${it.date}">20/10/2026</span>
-            </span>
-        </li>
-    </ul>
-    <a class="daynav__today" th:if="${!nav.latest}" th:href="(${basePath} ?: '') + ${nav.latestPath}" href="#">Về hôm nay</a>
+    <div class="daynav__side">
+        <ul class="daynav__list">
+            <li th:each="it : ${nav.prev}" class="daynav__item">
+                <a class="daynav__btn" th:if="${!it.disabled}" th:href="(${basePath} ?: '') + ${it.path}" href="#" th:title="${it.title}">
+                    <span class="daynav__label" th:text="${it.date}">20/10/2026</span>
+                </a>
+                <span class="daynav__btn is-disabled" th:if="${it.disabled}" aria-disabled="true" th:title="${it.title}">
+                    <span class="daynav__label" th:text="${it.date}">20/10/2026</span>
+                </span>
+            </li>
+        </ul>
+        <a class="daynav__today" th:if="${!nav.latest}" th:href="(${basePath} ?: '') + ${nav.latestPath}" href="#">Về hôm nay</a>
+        <button type="button" class="daynav__cal" data-cal-open aria-haspopup="dialog" hidden title="Chọn ngày khác" aria-label="Mở lịch chọn ngày">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><rect x="3" y="4.5" width="14" height="12.5" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 8.5h14M7 2.5v3M13 2.5v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+            <span>Chọn ngày</span>
+        </button>
+    </div>
 </nav>
 
 <section th:fragment="stationPicker(p)" class="stations" aria-labelledby="stations-title">

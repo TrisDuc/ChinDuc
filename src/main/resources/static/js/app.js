@@ -162,11 +162,14 @@
   }
   sortResultsByRegion();
 
-  /* ---------- Trạng thái điều hướng theo URL + chuyển miền ngay trên trang ----------
-     Hai thanh điều hướng đều chọn miền: .main-nav (Trang chủ / Miền Bắc / Trung / Nam) và .jump (chip "Đến nhanh").
-     Trang HTML tĩnh dùng chung cho mọi ?region=, nên trạng thái "đang ở đâu" phải suy ra từ URL ở trình duyệt:
-       không có region (hoặc sai) -> Trang chủ;  ?region=MB|MT|MN -> miền đó.
-     Chỉ áp dụng ở trang chủ (kể cả trang theo ngày). Trang riêng xsmb/xsmt/xsmn đã được máy chủ đánh dấu đúng. */
+  /* ---------- Chuyển miền ngay trên trang (khối "Đến nhanh") ----------
+     Hai thanh điều hướng có hai việc KHÁC NHAU:
+       - .main-nav (Trang chủ / Miền Bắc / Miền Trung / Miền Nam / Cài đặt vé dò): điều hướng sang TRANG khác bằng liên kết thật,
+         trạng thái "đang ở đâu" do máy chủ đánh dấu; JavaScript không can thiệp (không pushState, không đổi chỗ kết quả).
+       - .jump (chip "Đến nhanh" có data-goto): đổi miền đứng đầu ngay trên trang hiện tại bằng pushState + ?region=.
+     Trang HTML tĩnh dùng chung cho mọi ?region=, nên chip nào đang chọn phải suy ra từ URL ở trình duyệt:
+       ?region=MB|MT|MN -> chip của miền đó; không có region (hoặc sai) -> không chip nào.
+     Chỉ áp dụng ở trang chủ (kể cả trang theo ngày); các trang riêng xsmb/xsmt/xsmn không có chuyển miền tại chỗ. */
   var onHome = !!$('.main-nav a[data-nav="HOME"].is-active');   // máy chủ đánh dấu HOME = đang ở trang chủ
 
   function currentRegion() {   // '' = mặc định (không chọn miền)
@@ -181,9 +184,8 @@
 
   function syncNavState() {
     if (!onHome) return;
-    var cur = currentRegion() || 'HOME';
-    $$('.main-nav a[data-nav]').forEach(function (a) { markActive(a, a.getAttribute('data-nav') === cur, 'page'); });
-    $$('.jump a[data-goto]').forEach(function (a) { markActive(a, a.getAttribute('data-goto') === cur, 'true'); });
+    var cur = currentRegion();
+    $$('.jump a[data-goto]').forEach(function (a) { markActive(a, !!cur && a.getAttribute('data-goto') === cur, 'true'); });
   }
 
   /* region: 'MB' | 'MT' | 'MN' | '' (mặc định). Cập nhật URL bằng pushState, đổi chỗ article, đồng bộ trạng thái nav. */
@@ -196,7 +198,6 @@
   }
 
   /* Liên kết nào là "chuyển miền"? Trả về mã miền ('' = mặc định) hoặc null nếu để trình duyệt điều hướng bình thường. */
-  var dirOf = function (path) { return path.replace(/index\.html$/, ''); };
   function regionOfLink(link) {
     var code;
     if (link.closest('.results')) {                                  // tiêu đề article: index.html?region=XX
@@ -206,14 +207,7 @@
     if (link.closest('.jump')) {                                     // chip "Đến nhanh"
       return link.hasAttribute('data-goto') ? link.getAttribute('data-goto') : null;
     }
-    if (link.closest('.main-nav')) {
-      code = link.getAttribute('data-nav');
-      if (code === 'HOME') {                                         // chỉ khi đang đứng ngay tại trang chủ đó; còn lại (vd trang theo ngày) về bản mới nhất
-        return dirOf(new URL(link.href, window.location.href).pathname) === dirOf(window.location.pathname) ? '' : null;
-      }
-      return $('.results .rcard[data-region="' + code + '"]') ? code : null;   // miền chưa có dữ liệu -> sang trang riêng
-    }
-    return null;
+    return null;                                                      // .main-nav và mọi liên kết khác: trình duyệt điều hướng bình thường
   }
 
   if (onHome && window.history && history.pushState && window.URLSearchParams) {
@@ -418,6 +412,50 @@
     var clearHits = function () { $$('.n.is-hit').forEach(function (n) { n.classList.remove('is-hit'); }); };
 
     input.addEventListener('input', function () { input.value = input.value.replace(/\D/g, ''); });
+
+    /* ---- Nút "Thử nhanh" ----
+       Dựng từ CHÍNH kết quả đang hiển thị (không có số cứng): với mỗi độ dài vé có trên trang (miền Bắc 5 số, miền Trung/Nam 6 số)
+       lấy số giải đặc biệt của thẻ đầu tiên, cộng thêm một số không trùng giải nào. Bấm nút = điền số vé, chọn "Tất cả đài" rồi
+       gửi form — tức chạy đúng thuật toán dò ở bên dưới, không có logic dò riêng. */
+    (function buildSamples() {
+      var host = $('[data-check-samples]');
+      if (!host) return;
+      var found = [];
+      var seenLen = {};
+      cards.forEach(function (card) {
+        var db = entries(card).filter(function (e) { return e.prize === 'DB' && /^\d+$/.test(e.n); })[0];
+        if (!db || seenLen[db.n.length]) return;
+        seenLen[db.n.length] = true;
+        found.push({ ticket: db.n, label: db.n + ' (ĐB ' + (card.getAttribute('data-name') || '') + ')' });
+      });
+      if (!found.length) return;
+
+      var all = [];
+      cards.forEach(function (card) { entries(card).forEach(function (e) { all.push(e.n); }); });
+      var missLen = found[0].ticket.length, miss = '', k = 0;
+      for (k = 0; k < 1000; k++) {                                       // số đầu tiên không trùng đuôi giải nào
+        var cand = String(123456 + k * 7919).slice(0, missLen);
+        while (cand.length < missLen) cand += '0';
+        if (!all.some(function (n) { return n.length <= cand.length && cand.slice(-n.length) === n; })) { miss = cand; break; }
+      }
+      if (miss) found.push({ ticket: miss, label: miss + ' (không trúng)' });
+
+      found.forEach(function (f) {
+        var b = el('button', 'sample-chip', f.label);
+        b.type = 'button';
+        b.setAttribute('data-sample', f.ticket);
+        host.appendChild(b);
+      });
+      host.hidden = false;
+      host.addEventListener('click', function (ev) {
+        var chip = ev.target.closest && ev.target.closest('[data-sample]');
+        if (!chip) return;
+        input.value = chip.getAttribute('data-sample');
+        select.value = 'all';
+        if (form.requestSubmit) form.requestSubmit();
+        else form.dispatchEvent(new Event('submit', { cancelable: true }));
+      });
+    })();
 
     form.addEventListener('submit', function (ev) {
       ev.preventDefault();
