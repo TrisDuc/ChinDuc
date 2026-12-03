@@ -892,11 +892,11 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
 }
 
 /* Tiêu đề */
-.pt__head { flex: none; height: var(--headh); display: flex; align-items: center; justify-content: space-between; gap: .6cqw; padding: 0 .6cqw; background: var(--hd-bg); color: var(--hd-ink); border-bottom: var(--hd-rule) solid var(--oc); overflow: hidden; }
+.pt__head { flex: none; min-height: var(--headh); height: auto; display: flex; align-items: center; justify-content: space-between; gap: .6cqw; padding: 0 .6cqw; background: var(--hd-bg); color: var(--hd-ink); border-bottom: var(--hd-rule) solid var(--oc); overflow: hidden; }
 .pt__head-l { flex: 1 1 0; min-width: 0; text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .pt[data-head="center"] .pt__head-l { flex: 1; text-align: center; }
-.pt__title { font-family: var(--ff-h); font-size: 6.4cqw; line-height: 1; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
-.pt__sub { margin-top: 0; font-family: var(--ff-h); font-size: 6.8cqw; line-height: 1; white-space: nowrap; overflow: hidden; }
+.pt__title { font-family: var(--ff-h); font-size: 6.4cqw; line-height: 1; letter-spacing: 0; white-space: normal; overflow-wrap: break-word; text-wrap: balance; }
+.pt__sub { margin-top: 0; font-family: var(--ff-h); font-size: 6.8cqw; line-height: 1; white-space: normal; overflow-wrap: break-word; text-wrap: balance; }
 /* Kiểu chữ chọn cho từng dòng thông tin đại lý (data-fmt): không chọn thì theo mặc định của preset */
 .pt [data-fmt="b"] { font-weight: 900; font-style: normal; }
 .pt [data-fmt="i"] { font-weight: 400; font-style: italic; }
@@ -1457,4 +1457,3 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2
 @media (min-width: 640px) { .print-prev { width: min(46rem, calc(100vw - 2rem)); } }
 
 @media (prefers-reduced-motion: reduce) { .ps-card__title::after { transition: none; } }
-

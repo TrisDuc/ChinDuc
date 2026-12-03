@@ -113,7 +113,7 @@
        LAYOUT_PRESETS — BỐ CỤC: đường kẻ, màu nền, khung, cách sắp xếp đầu vé / hàng thứ-ngày, canh lề giải, số hàng...
        TYPO_PRESETS   — FONT & CỠ CHỮ: họ chữ, độ đậm, cỡ chữ các giải, giãn chữ.
      Mỗi preset = bộ biến CSS (vars, đọc bởi .pt trong styles.css) + tuỳ chọn cấu trúc (o, đọc bởi buildTicket).
-       o.head 'center' · o.dateRow 'above'|'below' · o.rightSC · o.headDate · o.labelNames · o.vert · o.upper · o.corner
+       o.head 'center' · o.dateRow 'above'|'below' · o.rightSC · o.headDate · o.labelNames · o.vert · o.corner
        o.labw (±cqw) · o.headh/title/sub/date (cỡ phần đầu) · o.hdw/dbw/g8w/pad (trọng số chiều cao hàng) · o.tiers · o.loto · o.twoCol
      QUY ƯỚC: các biến thuộc font (--ff-*, --w-*, --s-*, --st-l, --n-ls, --fs-n) CHỈ nằm trong TYPO_PRESETS; các biến còn lại CHỈ nằm trong
      LAYOUT_PRESETS (được kiểm tra bằng test). Nhờ vậy đổi font không đổi bố cục và ngược lại. Khi cả hai cùng có o.* thì bố cục thắng. */
@@ -161,7 +161,7 @@
        Phần CSS riêng nằm trong styles.css (.pt[data-preset="customer-reference"]). */
     { id: 'customer-reference', name: 'Mẫu In hoa căn giữa',
       vars: { '--bw': '.25mm', '--ow': '0mm', '--hd-rule': '0mm', '--ft-rule': '0mm' },
-      o: { head: 'center', headDate: true, upper: true, corner: 'GIẢI', labelNames: true, vert: ['Dò lại kết quả', 'Công Ty sau 17h'],
+      o: { head: 'center', headDate: true, corner: 'GIẢI', labelNames: true, vert: ['Dò lại kết quả', 'Công Ty sau 17h'],
         headh: 16, title: 4.8, sub: 3.6, date: 4.4, labw: -3, hdw: 1.1, dbw: 1.3, pad: .1 } }
   ];
 
@@ -428,7 +428,7 @@
   var ORDER_MULTI = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'DB'];
   var LABW = { 1: 15, 2: 14, 3: 12, 4: 11 };   // bề rộng cột nhãn (cqw) theo số đài
   var FOOT_W = 1.15;                           // chiều cao chân vé (đơn vị: một dòng số)
-  var HEAD_MIN = .65;                          // cỡ chữ đầu vé không co dưới 65% cỡ gốc; dưới mức này mới để overflow:hidden cắt
+  var HEAD_MIN = .85;                          // cỡ chữ đầu vé không co dưới 65% cỡ gốc; dưới mức này mới để overflow:hidden cắt
 
   function maxLen(list) { return list.reduce(function (m, x) { return Math.max(m, String(x).length); }, 0); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -480,22 +480,23 @@
     var hMax = Math.max(2.8, (HEADH - .5) / nHeadLines); // cỡ gốc: lấy hết chiều cao đầu vé chia đều cho số dòng (line-height 1)
     var head = el('div', 'pt__head'), left = el('div', 'pt__head-l');
     var t1 = String(lines.line1 || ''), t2 = String(lines.line2 || '');
-    if (o.upper) { t1 = t1.toUpperCase(); t2 = t2.toUpperCase(); }
-    /* Co chữ theo bề rộng TRƯỚC, tới tối đa còn HEAD_MIN (0.65) cỡ gốc. Chỉ khi vẫn dài hơn thì overflow:hidden mới cắt bớt. */
+    /* Nội dung giữ nguyên đúng như người dùng nhập, KHÔNG ép hoa/thường: muốn in hoa thì tự gõ hoa. Đo độ rộng theo đúng chữ đã nhập. */
+    var m1 = t1, m2 = t2;
+    /* Co chữ theo bề rộng TRƯỚC, tới tối đa còn HEAD_MIN (0.85) cỡ gốc. Phần còn dài hơn sẽ tự xuống dòng (CSS white-space: normal); đầu vé cao thêm theo nội dung. */
     var headAvail = hideRight ? 97 : 80;
-    function headFs(text, base) {
-      var fit = fitFs(text, base, headAvail);
+    function headFs(measure, base) {
+      var fit = fitFs(measure, base, headAvail);
       return Math.max(base * HEAD_MIN, fit);
     }
     var titleFs = hMax;            // cỡ gốc to hết chiều cao đầu vé; không còn bị khóa bởi o.title / o.sub / o.date của preset
     var subFs = hMax * .95;
     var titleEl = applyFmt(el('div', 'pt__title', t1), cleanFmt(lines.fmt1));
-    titleEl.style.fontSize = headFs(t1, titleFs).toFixed(2) + 'cqw';
+    titleEl.style.fontSize = headFs(m1, titleFs).toFixed(2) + 'cqw';
     var subEl = applyFmt(el('div', 'pt__sub', t2), cleanFmt(lines.fmt2));
-    subEl.style.fontSize = headFs(t2, subFs).toFixed(2) + 'cqw';
+    subEl.style.fontSize = headFs(m2, subFs).toFixed(2) + 'cqw';
     left.appendChild(titleEl); left.appendChild(subEl);
     if (o.headDate) {
-      var hd = (d.weekdayLong || d.weekday).toUpperCase() + ', NGÀY: ' + d.dd + '/' + d.mm + '/' + d.yyyy;
+      var hd = (d.weekdayLong || d.weekday) + ', NGÀY: ' + d.dd + '/' + d.mm + '/' + d.yyyy;
       var hdEl = el('div', 'pt__sub pt__hdate', hd);
       var dateFs = hMax * .95;
       hdEl.style.fontSize = headFs(hd, dateFs).toFixed(2) + 'cqw';
@@ -514,6 +515,9 @@
     var rows = d.rows.slice();
     if (ctx.reverse && d.region === 'MB') rows.reverse();      // đảo thật thứ tự hàng: G7 → ĐB
     var span = 3, dgdb = 1, dg8 = 1;
+    /* Hàng giải 8 phải cao bằng đúng cỡ chữ của font đang chọn (--s-g8), nếu không số sẽ tràn ra khỏi ô (Chữ lớn, Số lớn 22 px). */
+    var sG8 = parseFloat(TP.vars && TP.vars['--s-g8']) || 1.5;
+    var g8Line = Math.max(1.35, sG8 * 1.08);
     var rowInfo = rows.map(function (r, ri) {
       var isDb = r.code === 'DB', isG8 = r.code === 'G8';
       var cnt = r.cells.reduce(function (m, c) { return Math.max(m, c.length); }, 0);
@@ -521,7 +525,7 @@
       var per = (isDb || isG8) ? 1 : (two ? perLineTwo(len, cnt) : perLine(d.region, cnt));
       var w;
       if (isDb) { w = cnt <= 1 ? (o.dbw || 1.6) : cnt * 1.3 + .3; dgdb = Math.max(dgdb, len); }
-      else if (isG8) { w = cnt <= 1 ? (o.g8w || 1.35) : cnt * 1.35 + .15; dg8 = Math.max(dg8, len); }
+      else if (isG8) { w = cnt <= 1 ? (o.g8w || g8Line) : cnt * g8Line + .15; dg8 = Math.max(dg8, len); }
       else {
         w = Math.max(1, Math.ceil(cnt / per)) + (o.pad == null ? .04 : o.pad);
         span = Math.max(span, per * (len * .6 + (per > 1 ? .8 : 0)));
