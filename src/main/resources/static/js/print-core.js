@@ -439,15 +439,15 @@
     t.style.setProperty('--cols', cols);
     t.style.setProperty('--labw', (LABW[cols] || 10) + (o.labw || 0));
     t.style.setProperty('--headh', (o.headh || 15) + 'cqw');
-    t.style.setProperty('--fs-date', (o.date || 6.8) + 'cqw');
+    t.style.setProperty('--fs-date', (o.date || 7.2) + 'cqw');
 
     /* Đầu vé: dòng 1 (tên đại lý) + dòng 2 (nội dung tuỳ chọn) bên trái, ngày bên phải. Luôn một dòng, co chữ theo bề rộng. */
     var head = el('div', 'pt__head'), left = el('div', 'pt__head-l');
     var t1 = String(lines.line1 || ''), t2 = String(lines.line2 || '');
     var titleEl = applyFmt(el('div', 'pt__title', t1), cleanFmt(lines.fmt1));
-    titleEl.style.fontSize = fitFs(t1, o.title || 3.9, 64).toFixed(2) + 'cqw';
+    titleEl.style.fontSize = fitFs(t1, o.title || 6.4, 74.2).toFixed(2) + 'cqw';
     var subEl = applyFmt(el('div', 'pt__sub', t2), cleanFmt(lines.fmt2));
-    subEl.style.fontSize = fitFs(t2, o.sub || 3, 64).toFixed(2) + 'cqw';
+    subEl.style.fontSize = fitFs(t2, o.sub || 6.8, 74.2).toFixed(2) + 'cqw';
     left.appendChild(titleEl); left.appendChild(subEl);
     var right = el('div', 'pt__head-r');
     right.appendChild(el('div', 'pt__date', d.dd + '/' + d.mm));
@@ -468,7 +468,7 @@
       if (isDb) { w = cnt <= 1 ? 1.6 : cnt * 1.3 + .3; dgdb = Math.max(dgdb, len); }
       else if (isG8) { w = cnt <= 1 ? 2 : cnt * 1.8 + .2; dg8 = Math.max(dg8, len); }
       else {
-        w = Math.max(1, Math.ceil(cnt / per)) + .2;
+        w = Math.max(1, Math.ceil(cnt / per)) + .04;
         span = Math.max(span, per * (len * .6 + (per > 1 ? .8 : 0)));
       }
       var nextTier = ri + 1 < rows.length ? TIER[rows[ri + 1].code] : -1;
@@ -602,7 +602,7 @@
     /* Chân vé: dòng 3 của thông tin đại lý; để trống thì giữ chân vé mặc định "Nguồn: <tên miền>" như trước. */
     var footText = String(lines.line3 || '') ? lines.line3 : (ctx.sourceLine || '');
     var foot = applyFmt(el('div', 'pt__foot', footText), cleanFmt(lines.fmt3));
-    foot.style.setProperty('--foot-fs', fitFs(footText, 4, 94).toFixed(2) + 'cqw');
+    foot.style.setProperty('--foot-fs', fitFs(footText, 4.6, 94).toFixed(2) + 'cqw');
     t.appendChild(foot);
     return t;
   }
