@@ -428,6 +428,7 @@
   var ORDER_MULTI = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'DB'];
   var LABW = { 1: 15, 2: 14, 3: 12, 4: 11 };   // bề rộng cột nhãn (cqw) theo số đài
   var FOOT_W = 1.15;                           // chiều cao chân vé (đơn vị: một dòng số)
+  var HEAD_MIN = .65;                          // cỡ chữ đầu vé không co dưới 65% cỡ gốc; dưới mức này mới để overflow:hidden cắt
 
   function maxLen(list) { return list.reduce(function (m, x) { return Math.max(m, String(x).length); }, 0); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -476,22 +477,28 @@
        chữ dài bị cắt bởi overflow:hidden để dòng vẫn to, kéo sát hai biên. */
     var hideRight = dateMode || !!o.headDate;
     var nHeadLines = o.headDate ? 3 : 2;                         // headDate = thêm dòng "THỨ …, NGÀY: …"
-    var hMax = Math.max(2.8, (HEADH - .5) / (nHeadLines * 1.08)); // chia đều chiều cao cho số dòng thật
+    var hMax = Math.max(2.8, (HEADH - .5) / nHeadLines); // cỡ gốc: lấy hết chiều cao đầu vé chia đều cho số dòng (line-height 1)
     var head = el('div', 'pt__head'), left = el('div', 'pt__head-l');
     var t1 = String(lines.line1 || ''), t2 = String(lines.line2 || '');
     if (o.upper) { t1 = t1.toUpperCase(); t2 = t2.toUpperCase(); }
-    var titleFs = o.title != null ? o.title : hMax;
-    var subFs = o.sub != null ? o.sub : hMax * .92;
+    /* Co chữ theo bề rộng TRƯỚC, tới tối đa còn HEAD_MIN (0.65) cỡ gốc. Chỉ khi vẫn dài hơn thì overflow:hidden mới cắt bớt. */
+    var headAvail = hideRight ? 97 : 80;
+    function headFs(text, base) {
+      var fit = fitFs(text, base, headAvail);
+      return Math.max(base * HEAD_MIN, fit);
+    }
+    var titleFs = hMax;            // cỡ gốc to hết chiều cao đầu vé; không còn bị khóa bởi o.title / o.sub / o.date của preset
+    var subFs = hMax * .95;
     var titleEl = applyFmt(el('div', 'pt__title', t1), cleanFmt(lines.fmt1));
-    titleEl.style.fontSize = Math.min(hMax, titleFs).toFixed(2) + 'cqw';
+    titleEl.style.fontSize = headFs(t1, titleFs).toFixed(2) + 'cqw';
     var subEl = applyFmt(el('div', 'pt__sub', t2), cleanFmt(lines.fmt2));
-    subEl.style.fontSize = Math.min(hMax * .95, subFs).toFixed(2) + 'cqw';
+    subEl.style.fontSize = headFs(t2, subFs).toFixed(2) + 'cqw';
     left.appendChild(titleEl); left.appendChild(subEl);
     if (o.headDate) {
       var hd = (d.weekdayLong || d.weekday).toUpperCase() + ', NGÀY: ' + d.dd + '/' + d.mm + '/' + d.yyyy;
       var hdEl = el('div', 'pt__sub pt__hdate', hd);
-      var dateFs = o.date != null ? o.date : hMax * .9;
-      hdEl.style.fontSize = Math.min(hMax * .95, dateFs).toFixed(2) + 'cqw';
+      var dateFs = hMax * .95;
+      hdEl.style.fontSize = headFs(hd, dateFs).toFixed(2) + 'cqw';
       left.appendChild(hdEl);
     }
     head.appendChild(left);
