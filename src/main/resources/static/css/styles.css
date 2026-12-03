@@ -875,7 +875,7 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
   /* kiểu dáng (preset ghi đè) */
   --ff-n: var(--sans); --ff-db: var(--serif); --ff-g8: var(--disp); --ff-h: var(--serif); --ff-l: var(--sans);
   --w-n: 400; --w-db: 700; --w-g8: 900; --w-l: 400; --w-h: 700; --st-l: normal;
-  --s-n: 1; --s-db: 1.35; --s-g8: 2; --s-l: .8; --n-ls: 0em;
+  --s-n: 1; --s-db: 1.35; --s-g8: 1.5; --s-l: .8; --n-ls: 0em;
   --fs-n: calc(var(--u) * var(--s-n));   /* cỡ chữ số các giải thường; preset font "Arial – Số lớn 22 px" đặt thẳng 22px */
   --bw: .3mm; --ow: .3mm; --oc: #000; --ic: #000; --ostyle: solid; --rad: 0mm;
   --vw: var(--bw); --hw: var(--bw); --tw: var(--bw); --hd-rule: var(--bw); --ft-rule: var(--bw);
@@ -943,8 +943,9 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
 .pt__val--g8 .pt__n { width: var(--g8nw); padding: 0 var(--g8pad); height: auto; line-height: 1; font-family: var(--ff-g8); font-weight: var(--w-g8);
   font-size: min(calc(var(--u) * var(--s-g8)), calc(var(--avail) / (var(--dg8) * .7))); }
 .pt__val--db .pt__nums { width: var(--dbw); border: var(--dbbox) solid currentColor; border-radius: var(--dbrad); }
+/* Hệ số .62 (thay .56) để 6 chữ số ĐB không tràn khi 4 đài (T7 Miền Nam) + font to / đậm (Arial 22px, Nhấn mạnh giải). */
 .pt__val--db .pt__n { width: var(--dbnw); padding: 0 var(--dbpad); height: auto; line-height: 1; font-family: var(--ff-db); font-weight: var(--w-db);
-  font-size: min(calc(var(--u) * var(--s-db)), calc(var(--avail) / (var(--dgdb) * .56 + .1))); }
+  font-size: min(calc(var(--u) * var(--s-db)), calc(var(--avail) / (var(--dgdb) * .74 + .15))); }
 
 /* Miền Bắc: một cột, mỗi dòng 1 đến 4 số (--per do JS đặt cho từng hàng) */
 .pt[data-region="MB"] .pt__nums { flex-direction: row; flex-wrap: wrap; align-content: center; }
@@ -1356,7 +1357,7 @@ a.daynav__btn:hover { border-color: var(--red); background: var(--red); color: #
 .ps-row__ctl { display: flex; gap: .35rem; min-width: 0; }
 .ps-eye {
   flex: none; width: 2.75rem; min-height: 2.75rem; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--card) center / 1.3rem no-repeat
-  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M1.5 10S5 4 10 4s8.5 6 8.5 6-3.5 6-8.5 6-8.5-6-8.5-6z' fill='none' stroke='%23C8191F' stroke-width='1.7' stroke-linejoin='round'/%3E%3Ccircle cx='10' cy='10' r='2.6' fill='none' stroke='%23C8191F' stroke-width='1.7'/%3E%3C/svg%3E");
+url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M1.5 10S5 4 10 4s8.5 6 8.5 6-3.5 6-8.5 6-8.5-6-8.5-6z' fill='none' stroke='%23C8191F' stroke-width='1.7' stroke-linejoin='round'/%3E%3Ccircle cx='10' cy='10' r='2.6' fill='none' stroke='%23C8191F' stroke-width='1.7'/%3E%3C/svg%3E");
 }
 .ps-eye:hover { border-color: var(--red); background-color: var(--red-soft); }
 .ps-check { display: flex; align-items: flex-start; gap: .6rem; padding: .6rem .7rem; border-radius: 10px; background: var(--red-soft); font-weight: 700; cursor: pointer; }

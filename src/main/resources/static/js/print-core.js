@@ -159,7 +159,7 @@
     /* Mẫu dựng theo ảnh vé dò của khách (vé 3 đài): đầu vé 3 dòng căn giữa chữ in hoa (tên đại lý · dòng phụ · "THỨ …, NGÀY: dd/mm/yyyy") nằm NGOÀI khung,
        khung bảng cách lề hai bên, ô góc "GIẢI", nhãn giải ghi bằng tên (Tám … Nhất, ĐB), ô giải Tư có chữ dọc "Dò lại kết quả / Công Ty sau 17h", chân vé không kẻ ngang.
        Phần CSS riêng nằm trong styles.css (.pt[data-preset="customer-reference"]). */
-    { id: 'customer-reference', name: 'Mẫu theo yêu cầu khách hàng',
+    { id: 'customer-reference', name: 'Mẫu In hoa căn giữa',
       vars: { '--bw': '.25mm', '--ow': '0mm', '--hd-rule': '0mm', '--ft-rule': '0mm' },
       o: { head: 'center', headDate: true, upper: true, corner: 'GIẢI', labelNames: true, vert: ['Dò lại kết quả', 'Công Ty sau 17h'],
         headh: 16, title: 4.8, sub: 3.6, date: 4.4, labw: -3, hdw: 1.1, dbw: 1.3, pad: .1 } }
@@ -470,23 +470,28 @@
     t.style.setProperty('--headh', HEADH + 'cqw');
     t.style.setProperty('--fs-date', (o.date || 7.2) + 'cqw');
 
-    /* Đầu vé: dòng 1 (tên đại lý) + dòng 2 (nội dung tuỳ chọn) bên trái, ngày bên phải. Luôn một dòng, co chữ theo bề rộng.
-       Mẫu Thứ – ngày (dateRow) và mẫu theo ảnh khách (headDate) KHÔNG có khối ngày bên phải: ngày nằm ở hàng thứ/ngày hoặc dòng thứ 3 căn giữa. */
-    /* Dòng 1 và dòng 2: căn giữa, chiếm gần hết bề rộng, cỡ chữ tự tăng tới khi chạm bề rộng hoặc chiều cao đầu vé. */
-    var hideRight = dateMode || !!o.headDate, headAvail = hideRight ? 97 : 80;
-    var hMax = Math.max(3, (HEADH - .6) / 2.15);   // 2 dòng + khoảng cách phải vừa trong chiều cao đầu vé
+    /* Đầu vé: dòng 1 (tên đại lý) + dòng 2 (nội dung tuỳ chọn) bên trái, ngày bên phải.
+       Mẫu Thứ – ngày (dateRow) và mẫu theo ảnh khách (headDate) KHÔNG có khối ngày bên phải: ngày nằm ở hàng thứ/ngày hoặc dòng thứ 3 căn giữa.
+       Cỡ chữ theo chiều cao đầu vé (và o.title / o.sub nếu preset đặt). KHÔNG thu nhỏ theo độ dài chữ —
+       chữ dài bị cắt bởi overflow:hidden để dòng vẫn to, kéo sát hai biên. */
+    var hideRight = dateMode || !!o.headDate;
+    var nHeadLines = o.headDate ? 3 : 2;                         // headDate = thêm dòng "THỨ …, NGÀY: …"
+    var hMax = Math.max(2.8, (HEADH - .5) / (nHeadLines * 1.08)); // chia đều chiều cao cho số dòng thật
     var head = el('div', 'pt__head'), left = el('div', 'pt__head-l');
     var t1 = String(lines.line1 || ''), t2 = String(lines.line2 || '');
     if (o.upper) { t1 = t1.toUpperCase(); t2 = t2.toUpperCase(); }
+    var titleFs = o.title != null ? o.title : hMax;
+    var subFs = o.sub != null ? o.sub : hMax * .92;
     var titleEl = applyFmt(el('div', 'pt__title', t1), cleanFmt(lines.fmt1));
-    titleEl.style.fontSize = Math.min(hMax, fitFs(t1, 40, headAvail)).toFixed(2) + 'cqw';
+    titleEl.style.fontSize = Math.min(hMax, titleFs).toFixed(2) + 'cqw';
     var subEl = applyFmt(el('div', 'pt__sub', t2), cleanFmt(lines.fmt2));
-    subEl.style.fontSize = Math.min(hMax * .9, fitFs(t2, 40, headAvail)).toFixed(2) + 'cqw';
+    subEl.style.fontSize = Math.min(hMax * .95, subFs).toFixed(2) + 'cqw';
     left.appendChild(titleEl); left.appendChild(subEl);
     if (o.headDate) {
       var hd = (d.weekdayLong || d.weekday).toUpperCase() + ', NGÀY: ' + d.dd + '/' + d.mm + '/' + d.yyyy;
       var hdEl = el('div', 'pt__sub pt__hdate', hd);
-      hdEl.style.fontSize = Math.min(hMax * .9, fitFs(hd, 40, headAvail)).toFixed(2) + 'cqw';
+      var dateFs = o.date != null ? o.date : hMax * .9;
+      hdEl.style.fontSize = Math.min(hMax * .95, dateFs).toFixed(2) + 'cqw';
       left.appendChild(hdEl);
     }
     head.appendChild(left);
@@ -509,7 +514,7 @@
       var per = (isDb || isG8) ? 1 : (two ? perLineTwo(len, cnt) : perLine(d.region, cnt));
       var w;
       if (isDb) { w = cnt <= 1 ? (o.dbw || 1.6) : cnt * 1.3 + .3; dgdb = Math.max(dgdb, len); }
-      else if (isG8) { w = cnt <= 1 ? (o.g8w || 2) : cnt * 1.8 + .2; dg8 = Math.max(dg8, len); }
+      else if (isG8) { w = cnt <= 1 ? (o.g8w || 1.35) : cnt * 1.35 + .15; dg8 = Math.max(dg8, len); }
       else {
         w = Math.max(1, Math.ceil(cnt / per)) + (o.pad == null ? .04 : o.pad);
         span = Math.max(span, per * (len * .6 + (per > 1 ? .8 : 0)));
