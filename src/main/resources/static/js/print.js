@@ -2,7 +2,7 @@
    Bấm "In vé dò" trên một thẻ kết quả -> popup chọn In 4 / 6 / 1 bảng trên mỗi tờ A4 -> in.
    Bản in được dựng từ chính bảng kết quả đang có trong trang (luôn in đủ số, không bị ảnh hưởng bởi
    nút "2 số cuối / 3 số cuối"), đặt trong .print-sheet (ẩn trên màn hình, chỉ hiện khi in).
-   Thông tin đại lý, preset trình bày, thứ tự đài và đảo giải Miền Bắc nằm ở trang "Cài đặt vé dò" (cai-dat-in.html),
+   Thông tin đại lý, preset bố cục, preset font & cỡ chữ, thứ tự đài và đảo giải Miền Bắc nằm ở trang "Cài đặt vé dò" (cai-dat-in.html),
    lưu trong localStorage (không cần đăng nhập) và dùng chung với Preview qua print-core.js.
    Tệp này chỉ còn lo: đọc dữ liệu từ thẻ kết quả, popup chọn 4/6/1, xem trước bản in và gọi in. */
 (function () {
@@ -152,7 +152,8 @@
     var S = P.resolveSettings(P.loadConfig().config, data.region, pickedPerPage(d));
     line.textContent = '';
     line.appendChild(el('span', null, S.region.title + ' · ' + S.size.label + ': '));
-    line.appendChild(el('strong', null, S.preset.name));
+    line.appendChild(el('strong', null, S.layout.name));
+    line.appendChild(el('span', null, ' · font: ' + S.typography.name));
   }
 
   function buildDialog() {
@@ -293,7 +294,8 @@
     var note = $('[data-pv-note]', preview);
     note.textContent = '';
     note.appendChild(el('span', null, S.region.title + ' · ' + S.size.label + ' — kiểu: '));
-    note.appendChild(el('strong', null, S.preset.name));
+    note.appendChild(el('strong', null, S.layout.name));
+    note.appendChild(el('span', null, ' · font: ' + S.typography.name));
 
     if (preview.showModal) preview.showModal(); else preview.setAttribute('open', '');
     fitPreview();

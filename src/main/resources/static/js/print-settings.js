@@ -29,7 +29,6 @@
     return n;
   }
 
-  var GROUP_NAMES = { A: 'Mẫu thiết kế', B: 'Tùy chỉnh font và cách hiển thị giải', C: 'Mẫu thiết kế mới' };
   var uid = 0;
   var nextId = function (p) { uid++; return p + uid; };
 
@@ -121,36 +120,48 @@
     });
   }
 
-  /* ---------- Tab 2: Bố cục bản in (9 dropdown preset) ---------- */
+  /* Một hàng chọn preset (miền × loại bản in) dùng chung cho tab Bố cục và tab Font & cỡ chữ. kind: 'layout' | 'typo' */
+  function presetRow(R, S, kind) {
+    var id = nextId('ps-sel-'), list = kind === 'layout' ? P.LAYOUT_PRESETS : P.TYPO_PRESETS;
+    var a = { id: id, class: 'ps-select', 'data-size': S.key, 'data-code': R.code, 'data-n': String(S.n) };
+    a[kind === 'layout' ? 'data-layout' : 'data-typo'] = R.key;
+    var sel = h('select', a);
+    list.forEach(function (p) { sel.appendChild(h('option', { value: p.id }, p.name)); });
+    return h('div', { class: 'ps-row' },
+      h('label', { for: id, class: 'ps-row__label' }, S.label),
+      h('div', { class: 'ps-row__ctl' },
+        sel,
+        h('button', { type: 'button', class: 'ps-eye', 'data-view': R.code + ':' + S.n, 'aria-label': 'Xem trước ' + R.title + ' ' + S.label, title: 'Xem trước' },
+          h('span', { class: 'sr-only' }, 'Xem trước'))));
+  }
+
+  /* ---------- Tab 2: Bố cục bản in (9 dropdown preset bố cục + đảo giải Miền Bắc) ---------- */
   function buildLayout() {
     var host = $('[data-ps-layout]');
     P.REGIONS.forEach(function (R) {
       var card = h('details', { class: 'ps-card', open: true, 'data-region': R.code });
       card.appendChild(h('summary', { class: 'ps-card__title' }, R.title));
       var body = h('div', { class: 'ps-card__body' });
-
-      P.SIZES.forEach(function (S) {
-        var id = nextId('ps-sel-');
-        var sel = h('select', { id: id, class: 'ps-select', 'data-layout': R.key, 'data-size': S.key, 'data-code': R.code, 'data-n': String(S.n) });
-        var groups = {};
-        P.presetsFor(R.code, S.n).forEach(function (p) {
-          if (!groups[p.group]) { groups[p.group] = h('optgroup', { label: GROUP_NAMES[p.group] }); sel.appendChild(groups[p.group]); }
-          groups[p.group].appendChild(h('option', { value: p.id }, p.name));
-        });
-        body.appendChild(h('div', { class: 'ps-row' },
-          h('label', { for: id, class: 'ps-row__label' }, S.label),
-          h('div', { class: 'ps-row__ctl' },
-            sel,
-            h('button', { type: 'button', class: 'ps-eye', 'data-view': R.code + ':' + S.n, 'aria-label': 'Xem trước ' + R.title + ' ' + S.label, title: 'Xem trước' },
-              h('span', { class: 'sr-only' }, 'Xem trước')))));
-      });
-
+      P.SIZES.forEach(function (S) { body.appendChild(presetRow(R, S, 'layout')); });
       if (R.code === 'MB') {
         var cid = nextId('ps-chk-');
         body.appendChild(h('label', { class: 'ps-check', for: cid },
           h('input', { type: 'checkbox', id: cid, 'data-reverse': R.key }),
           h('span', null, 'Đảo thứ tự giải từ ĐB → G8 thành G8 → ĐB')));
       }
+      card.appendChild(body);
+      host.appendChild(card);
+    });
+  }
+
+  /* ---------- Tab 3: Font & cỡ chữ (9 dropdown preset font, độc lập với bố cục) ---------- */
+  function buildTypography() {
+    var host = $('[data-ps-typography]');
+    P.REGIONS.forEach(function (R) {
+      var card = h('details', { class: 'ps-card', open: true, 'data-region': R.code });
+      card.appendChild(h('summary', { class: 'ps-card__title' }, R.title));
+      var body = h('div', { class: 'ps-card__body' });
+      P.SIZES.forEach(function (S) { body.appendChild(presetRow(R, S, 'typo')); });
       card.appendChild(body);
       host.appendChild(card);
     });
@@ -219,7 +230,12 @@
     $$('select[data-layout]').forEach(function (s) {
       var id = cfg.printLayouts[s.getAttribute('data-layout')][s.getAttribute('data-size')];
       s.value = id;
-      if (s.value !== id) s.value = 'default';
+      if (s.value !== id) s.value = P.DEFAULT_LAYOUT;
+    });
+    $$('select[data-typo]').forEach(function (s) {
+      var id = cfg.typography[s.getAttribute('data-typo')][s.getAttribute('data-size')];
+      s.value = id;
+      if (s.value !== id) s.value = P.DEFAULT_TYPO;
     });
     $$('[data-reverse]').forEach(function (c) { c.checked = !!cfg.printLayouts[c.getAttribute('data-reverse')].reversePrizeOrder; });
     $$('select[data-order]').forEach(function (s) {
@@ -306,7 +322,9 @@
     var st = P.resolveSettings(state.config, R.code, S.n);
     pvNote.textContent = '';
     pvNote.appendChild(h('span', null, R.title + ' · ' + S.label + ' — kiểu: '));
-    pvNote.appendChild(h('strong', null, st.preset.name));
+    pvNote.appendChild(h('strong', null, st.layout.name));
+    pvNote.appendChild(h('span', null, ' · font: '));
+    pvNote.appendChild(h('strong', null, st.typography.name));
     pvNote.appendChild(h('span', { class: 'ps-preview__sample' }, ' · Số trên vé là số mẫu ngẫu nhiên, chỉ để xem bố cục. Bản in thật dùng kết quả của thẻ bạn bấm In.'));
     fitPreview();
   }
@@ -375,6 +393,12 @@
     if (sel) {
       state.config.printLayouts[sel.getAttribute('data-layout')][sel.getAttribute('data-size')] = sel.value;
       focusPreview(sel.getAttribute('data-code'), parseInt(sel.getAttribute('data-n'), 10));
+      changed(); return;
+    }
+    var tsel = t.closest && t.closest('select[data-typo]');
+    if (tsel) {
+      state.config.typography[tsel.getAttribute('data-typo')][tsel.getAttribute('data-size')] = tsel.value;
+      focusPreview(tsel.getAttribute('data-code'), parseInt(tsel.getAttribute('data-n'), 10));
       changed(); return;
     }
     var chk = t.closest && t.closest('[data-reverse]');
@@ -539,6 +563,7 @@
   /* ---------- Khởi tạo ---------- */
   buildAgency();
   buildLayout();
+  buildTypography();
   buildStations();
   buildPreviewControls();
 
@@ -546,11 +571,11 @@
     showNotice('info', [h('p', null, 'Đã chuyển tên đại lý và số điện thoại bạn nhập trước đây sang cài đặt mới (dòng 1 và dòng 2 của cả 3 miền). Bấm “Lưu cấu hình” để giữ lại.')]);
     state.saved = '';   // coi như chưa lưu dạng mới
   } else if (local.issues && local.issues.length) {
-    showNotice('info', [h('p', null, 'Một số mục trong cấu hình đã lưu không còn hợp lệ và được đặt về mặc định.')]);
+    showNotice('info', [h('p', null, 'Cấu hình đã lưu có mục không còn dùng (ví dụ mẫu cũ đã bỏ), đã chuyển sang mẫu mặc định. Bấm “Lưu cấu hình” để giữ lại.')]);
   }
 
   syncForm();
-  setTab('agency');
+  setTab('agency');   // 4 tab: agency · layout · typography · preview (preview ẩn trên máy tính)
   var hadHash = applyHash();
   if (!hadHash) { refreshBar(); renderPreview(); }
 

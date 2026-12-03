@@ -11,7 +11,7 @@
 -->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <th:block th:replace="~{fragments/layout :: htmlHead(|Cài đặt vé dò – Xổ Số Chín Đức|, |Tuỳ chỉnh tên đại lý, chân vé, kiểu trình bày và thứ tự đài của vé dò Miền Nam, Miền Trung, Miền Bắc; lưu trên trình duyệt và chia sẻ bằng liên kết.|)}"></th:block>
+    <th:block th:replace="~{fragments/layout :: htmlHead(|Cài đặt vé dò – Xổ Số Chín Đức|, |Tuỳ chỉnh tên đại lý, chân vé, bố cục, font & cỡ chữ và thứ tự đài của vé dò Miền Nam, Miền Trung, Miền Bắc; lưu trên trình duyệt và chia sẻ bằng liên kết.|)}"></th:block>
     <meta name="robots" content="noindex,follow"/>
     <script defer th:src="(${basePath} ?: '') + 'js/print-settings.js'" src="../static/js/print-settings.js"></script>
 </head>
@@ -39,6 +39,7 @@
                 <p class="ps-head__lead">Chỉnh một lần, in vé dò đúng ý mỗi lần. Cấu hình lưu ngay trên trình duyệt này, không cần đăng nhập.</p>
             </div>
         </header>
+
         <!--/* Thanh thao tác: luôn thấy được ở mọi tab. Nút Chia sẻ được làm nổi bật, dùng được kể cả khi chưa Lưu. */-->
         <div class="ps-bar" data-ps-bar>
             <p class="ps-bar__state" data-ps-state role="status" aria-live="polite">Cấu hình trên máy này</p>
@@ -63,10 +64,11 @@
 
         <div class="ps-layout">
             <div class="ps-config">
-                <!--/* Điện thoại: 3 tab (Thông tin đại lý · Bố cục bản in · Preview). Máy tính: chỉ 2 tab đầu, Preview luôn nằm bên phải. */-->
+                <!--/* Điện thoại: 4 tab (Thông tin đại lý · Bố cục bản in · Font & cỡ chữ · Preview). Máy tính: chỉ 3 tab đầu, Preview luôn nằm bên phải. */-->
                 <div class="ps-tabs" role="tablist" aria-label="Các mục cài đặt vé dò" data-ps-tabs>
                     <button type="button" role="tab" id="ps-tab-agency" class="ps-tab is-on" data-ps-tab="agency" aria-selected="true" aria-controls="ps-panel-agency">Thông tin đại lý</button>
                     <button type="button" role="tab" id="ps-tab-layout" class="ps-tab" data-ps-tab="layout" aria-selected="false" aria-controls="ps-panel-layout" tabindex="-1">Bố cục bản in</button>
+                    <button type="button" role="tab" id="ps-tab-typography" class="ps-tab" data-ps-tab="typography" aria-selected="false" aria-controls="ps-panel-typography" tabindex="-1">Font &amp; cỡ chữ</button>
                     <button type="button" role="tab" id="ps-tab-preview" class="ps-tab ps-tab--preview" data-ps-tab="preview" aria-selected="false" aria-controls="ps-preview" tabindex="-1">Preview</button>
                 </div>
 
@@ -77,9 +79,9 @@
                     <div class="ps-cards" data-ps-agency></div>
                 </div>
 
-                <!--/* Tab 2 — Bố cục bản in: 9 dropdown preset (3 miền × 3 loại), đảo giải Miền Bắc, thứ tự đài. Dựng bằng JS */-->
+                <!--/* Tab 2 — Bố cục bản in: 9 dropdown preset BỐ CỤC (3 miền × 3 loại), đảo giải Miền Bắc, thứ tự đài. Không chứa font. Dựng bằng JS */-->
                 <div class="ps-panel" id="ps-panel-layout" role="tabpanel" aria-labelledby="ps-tab-layout" data-ps-panel="layout" hidden>
-                    <p class="ps-help">Mỗi miền và mỗi loại giấy chọn kiểu trình bày riêng. Chọn xong, <strong>Preview</strong> tự cập nhật.</p>
+                    <p class="ps-help">Mỗi miền và mỗi loại giấy chọn bố cục riêng. Chọn xong, <strong>Preview</strong> tự cập nhật. Font và cỡ chữ chỉnh ở tab <strong>Font &amp; cỡ chữ</strong>.</p>
                     <div class="ps-cards" data-ps-layout></div>
                     <h2 class="ps-section">Thứ tự đài</h2>
                     <p class="ps-help">Chọn thứ tự các đài hiện trên vé theo từng thứ. Dấu <strong>*</strong> là thứ tự mặc định.</p>
@@ -93,6 +95,12 @@
                             Khôi phục trạng thái đã lưu
                         </button>
                     </p>
+                </div>
+
+                <!--/* Tab 3 — Font & cỡ chữ: 9 dropdown preset font (3 miền × 3 loại), độc lập với tab Bố cục. Dựng bằng JS */-->
+                <div class="ps-panel" id="ps-panel-typography" role="tabpanel" aria-labelledby="ps-tab-typography" data-ps-panel="typography" hidden>
+                    <p class="ps-help">Chọn font và cỡ chữ cho từng miền và từng loại giấy. Đổi font không làm đổi bố cục đã chọn ở tab <strong>Bố cục bản in</strong>.</p>
+                    <div class="ps-cards" data-ps-typography></div>
                 </div>
             </div>
 

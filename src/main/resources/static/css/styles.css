@@ -861,7 +861,7 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
    --u là chiều cao một dòng số: toàn bộ phần dưới tiêu đề chia đều theo trọng số nên vé luôn vừa khít chiều cao ô,
    không có hàng nào bị cắt. Cỡ chữ = min(giới hạn theo chiều cao, giới hạn theo bề rộng cột) nên không tràn ngang.
 
-   Preset chỉ ghi đè các biến "kiểu dáng" ngay bên dưới (inline trên .pt); giá trị mặc định = bản in "Default". */
+   Preset bố cục và preset font chỉ ghi đè các biến "kiểu dáng" ngay bên dưới (inline trên .pt, hai nhóm biến không trùng nhau). */
 .pt {
   --labw: 12; --headh: 15cqw; --W: 24; --span: 3; --dgdb: 6; --dg8: 2; --nm: 8; --nc: 6; --lspan: 4;
   --u: calc((100cqh - var(--headh)) / var(--W));
@@ -876,6 +876,7 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
   --ff-n: var(--sans); --ff-db: var(--serif); --ff-g8: var(--disp); --ff-h: var(--serif); --ff-l: var(--sans);
   --w-n: 400; --w-db: 700; --w-g8: 900; --w-l: 400; --w-h: 700; --st-l: normal;
   --s-n: 1; --s-db: 1.35; --s-g8: 2; --s-l: .8; --n-ls: 0em;
+  --fs-n: calc(var(--u) * var(--s-n));   /* cỡ chữ số các giải thường; preset font "Arial – Số lớn 22 px" đặt thẳng 22px */
   --bw: .3mm; --ow: .3mm; --oc: #000; --ic: #000; --ostyle: solid; --rad: 0mm;
   --vw: var(--bw); --hw: var(--bw); --tw: var(--bw); --hd-rule: var(--bw); --ft-rule: var(--bw);
   --hd-bg: #fff; --hd-ink: #000; --lab-bg: #fff; --lab-ink: #111; --alt-bg: #fff; --db-bg: #fff; --db-ink: #000;
@@ -891,11 +892,11 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
 }
 
 /* Tiêu đề */
-.pt__head { flex: none; height: var(--headh); display: flex; align-items: center; justify-content: space-between; gap: 1cqw; padding: 0 1.5cqw; background: var(--hd-bg); color: var(--hd-ink); border-bottom: var(--hd-rule) solid var(--oc); overflow: hidden; }
-.pt__head-l { flex: 1 1 0; min-width: 0; }
+.pt__head { flex: none; height: var(--headh); display: flex; align-items: center; justify-content: space-between; gap: .6cqw; padding: 0 .6cqw; background: var(--hd-bg); color: var(--hd-ink); border-bottom: var(--hd-rule) solid var(--oc); overflow: hidden; }
+.pt__head-l { flex: 1 1 0; min-width: 0; text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .pt[data-head="center"] .pt__head-l { flex: 1; text-align: center; }
-.pt__title { font-family: var(--ff-h); font-size: 6.4cqw; line-height: 1.05; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
-.pt__sub { margin-top: .2cqw; font-family: var(--ff-h); font-size: 6.8cqw; line-height: 1.05; white-space: nowrap; overflow: hidden; }
+.pt__title { font-family: var(--ff-h); font-size: 6.4cqw; line-height: 1; letter-spacing: 0; white-space: nowrap; overflow: hidden; }
+.pt__sub { margin-top: 0; font-family: var(--ff-h); font-size: 6.8cqw; line-height: 1; white-space: nowrap; overflow: hidden; }
 /* Kiểu chữ chọn cho từng dòng thông tin đại lý (data-fmt): không chọn thì theo mặc định của preset */
 .pt [data-fmt="b"] { font-weight: 900; font-style: normal; }
 .pt [data-fmt="i"] { font-weight: 400; font-style: italic; }
@@ -935,7 +936,7 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
 .pt__nums { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; }
 .pt__n { display: block; width: 100%; height: var(--u); line-height: var(--u); white-space: nowrap; text-align: var(--ta);
   font-family: var(--ff-n); font-weight: var(--w-n); font-variant-numeric: lining-nums tabular-nums; letter-spacing: var(--n-ls);
-  font-size: min(calc(var(--u) * var(--s-n)), calc(var(--avail) / var(--span))); }
+  font-size: min(var(--fs-n), calc(var(--avail) / var(--span))); }
 .pt__val .pt__nums { padding-right: var(--padr); }
 
 .pt__val--g8 .pt__nums { width: var(--g8w); border: var(--g8box) solid #000; }
@@ -967,6 +968,20 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
   background: #fff; color: #000; border-top: var(--ft-rule) solid var(--oc); text-align: center; white-space: nowrap; font-family: var(--ff-h); font-weight: var(--w-h);
   font-size: min(calc(var(--u) * .68), var(--foot-fs, 4.6cqw)); }
 
+
+/* Mẫu theo yêu cầu khách hàng (customer-reference): dựng theo ảnh vé dò của khách. Chỉ chứa phần BỐ CỤC (khung, lề, canh chữ, in hoa);
+   họ chữ / cỡ chữ các giải vẫn do preset font quyết định. Gợi ý ghép với "Arial – Nhấn mạnh giải" để số in đậm giống ảnh. */
+.pt[data-preset="customer-reference"] { --ow: 0mm; border: 0; }
+.pt[data-preset="customer-reference"] .pt__head { border-bottom: 0; background: #fff; color: #000; padding: 0 2cqw; }
+.pt[data-preset="customer-reference"] .pt__head-l { text-align: center; display: flex; flex-direction: column; justify-content: center; }
+.pt[data-preset="customer-reference"] .pt__title,
+.pt[data-preset="customer-reference"] .pt__sub { font-weight: 700; line-height: 1.12; margin-top: 0; }
+.pt[data-preset="customer-reference"] .pt__grid { margin: 0 2.2cqw; border: .4mm solid var(--ic); border-bottom: 0; }
+.pt[data-preset="customer-reference"] .pt__lab:not(.pt__hd) { font-weight: 400; }
+.pt[data-preset="customer-reference"] .pt__lab.pt__hd { font-weight: 400; background: #fff; font-size: min(calc(var(--u) * .95), calc(var(--labavail) / 2.4)); }
+.pt[data-preset="customer-reference"] .pt__vert > span:first-child { font-weight: 700; font-size: 1.12em; }
+.pt[data-preset="customer-reference"] .pt__vert > span + span { font-weight: 400; letter-spacing: 0; }
+.pt[data-preset="customer-reference"] .pt__foot { border-top: 0; background: #fff; }
 
 /* ==========================================================================
    Chọn đài, thanh điều hướng tuần, thẻ một đài, dải DEMO
@@ -1289,7 +1304,7 @@ a.daynav__btn:hover { border-color: var(--red); background: var(--red); color: #
 .ps-config { min-width: 0; }
 
 /* Tab */
-.ps-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .25rem; padding: .25rem; margin-bottom: .9rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.ps-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .25rem; padding: .25rem; margin-bottom: .9rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
 .ps-tab {
   min-height: 3rem; padding: .35rem .3rem; border: 0; border-radius: calc(var(--radius) - 4px); background: transparent; color: var(--ink-2);
   font: inherit; font-size: .875rem; font-weight: 700; line-height: 1.15; cursor: pointer;
@@ -1406,6 +1421,7 @@ a.daynav__btn:hover { border-color: var(--red); background: var(--red); color: #
   .ps-lbl-short { display: none; }
 }
 @media (min-width: 640px) {
+  .ps-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .ps-bar__btns { flex: 0 1 auto; }
   .ps-btn { flex: 0 1 auto; padding-inline: 1.1rem; }
   .ps-bar__state { flex-basis: 14rem; }
@@ -1414,10 +1430,10 @@ a.daynav__btn:hover { border-color: var(--red); background: var(--red); color: #
   .ps-toast { bottom: 1.5rem; }
 }
 
-/* Máy tính (≥1024px): hai tab bên trái, Preview luôn ở bên phải và dính khi cuộn */
+/* Máy tính (≥1024px): ba tab bên trái, Preview luôn ở bên phải và dính khi cuộn */
 @media (min-width: 1024px) {
   .ps-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(24rem, 30rem); align-items: start; gap: 1.5rem; }
-  .ps-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ps-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ps-tab--preview { display: none; }
   .ps-preview { position: sticky; top: calc(var(--header-h) + 5.2rem); }
   .ps-bar__btns { flex: none; }
