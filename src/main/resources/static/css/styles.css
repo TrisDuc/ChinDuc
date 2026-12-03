@@ -892,7 +892,7 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
 }
 
 /* Tiêu đề */
-.pt__head { flex: none; min-height: var(--headh); height: auto; display: flex; align-items: center; justify-content: space-between; gap: .6cqw; padding: 0 .6cqw; background: var(--hd-bg); color: var(--hd-ink); border-bottom: var(--hd-rule) solid var(--oc); overflow: hidden; }
+.pt__head { flex: none; height: var(--headh); display: flex; align-items: center; justify-content: space-between; gap: .6cqw; padding: 0 .6cqw; background: var(--hd-bg); color: var(--hd-ink); border-bottom: var(--hd-rule) solid var(--oc); overflow: hidden; }
 .pt__head-l { flex: 1 1 0; min-width: 0; text-align: center; display: flex; flex-direction: column; justify-content: center; }
 .pt[data-head="center"] .pt__head-l { flex: 1; text-align: center; }
 .pt__title { font-family: var(--ff-h); font-size: 6.4cqw; line-height: 1; letter-spacing: 0; white-space: normal; overflow-wrap: break-word; text-wrap: balance; }

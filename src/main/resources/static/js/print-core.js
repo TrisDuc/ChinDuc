@@ -428,7 +428,7 @@
   var ORDER_MULTI = ['G8', 'G7', 'G6', 'G5', 'G4', 'G3', 'G2', 'G1', 'DB'];
   var LABW = { 1: 15, 2: 14, 3: 12, 4: 11 };   // bề rộng cột nhãn (cqw) theo số đài
   var FOOT_W = 1.15;                           // chiều cao chân vé (đơn vị: một dòng số)
-  var HEAD_MIN = .85;                          // cỡ chữ đầu vé không co dưới 65% cỡ gốc; dưới mức này mới để overflow:hidden cắt
+  var HEAD_MIN = .85;                          // dòng 1 / dòng 2 đầu vé chỉ co tới 85% cỡ gốc; còn dài hơn thì xuống dòng (đầu vé cao thêm)
 
   function maxLen(list) { return list.reduce(function (m, x) { return Math.max(m, String(x).length); }, 0); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
@@ -467,8 +467,7 @@
     var cols = d.stations.length;
     t.style.setProperty('--cols', cols);
     t.style.setProperty('--labw', (LABW[cols] || 10) + (o.labw || 0));
-    var HEADH = o.headh || 19;   // chiều cao đầu vé (cqw): lớn hơn để dòng 1 và dòng 2 có chỗ to
-    t.style.setProperty('--headh', HEADH + 'cqw');
+    var HEADH = o.headh || 19;   // chiều cao đầu vé gốc (cqw); sẽ cao thêm nếu chữ phải xuống dòng
     t.style.setProperty('--fs-date', (o.date || 7.2) + 'cqw');
 
     /* Đầu vé: dòng 1 (tên đại lý) + dòng 2 (nội dung tuỳ chọn) bên trái, ngày bên phải.
@@ -482,24 +481,36 @@
     var t1 = String(lines.line1 || ''), t2 = String(lines.line2 || '');
     /* Nội dung giữ nguyên đúng như người dùng nhập, KHÔNG ép hoa/thường: muốn in hoa thì tự gõ hoa. Đo độ rộng theo đúng chữ đã nhập. */
     var m1 = t1, m2 = t2;
-    /* Co chữ theo bề rộng TRƯỚC, tới tối đa còn HEAD_MIN (0.85) cỡ gốc. Phần còn dài hơn sẽ tự xuống dòng (CSS white-space: normal); đầu vé cao thêm theo nội dung. */
+    /* Dòng 1 / dòng 2 / dòng thứ-ngày: co theo bề rộng tới tối đa 85% cỡ gốc; còn dài hơn thì XUỐNG DÒNG.
+       Đầu vé cao thêm đúng bằng phần chữ cần, rồi toàn bộ vé (--u) được tính lại, nên các hàng giải không bị ép hay tràn. */
     var headAvail = hideRight ? 97 : 80;
-    function headFs(measure, base) {
-      var fit = fitFs(measure, base, headAvail);
-      return Math.max(base * HEAD_MIN, fit);
+    function headFit(measure, base) {
+      var w = 0;
+      for (var i = 0; i < measure.length; i++) {
+        var ch = measure.charAt(i);
+        if (ch === ' ') w += .3;
+        else if (ch === ch.toUpperCase() && ch !== ch.toLowerCase()) w += .75;
+        else w += .6;
+      }
+      var fs = Math.max(base * HEAD_MIN, Math.min(base, headAvail / Math.max(w, 1)));
+      var n = Math.max(1, Math.ceil(w * fs / headAvail - 1e-9));
+      return { fs: fs, n: n, h: n * fs };
     }
-    var titleFs = hMax;            // cỡ gốc to hết chiều cao đầu vé; không còn bị khóa bởi o.title / o.sub / o.date của preset
-    var subFs = hMax * .95;
+    var hd = o.headDate ? (d.weekdayLong || d.weekday) + ', NGÀY: ' + d.dd + '/' + d.mm + '/' + d.yyyy : null;
+    /* Đầu vé cao thêm đúng bằng phần chữ xuống dòng. Chữ KHÔNG bị co dưới HEAD_MIN (85%); chiều cao đầu vé
+       được đặt TRƯỚC khi tính --u, nên toàn bộ khu vực giải tự co lại tương ứng và không hàng nào bị tràn. */
+    var titleR = headFit(m1, hMax), subR = headFit(m2, hMax * .95), dateR = hd ? headFit(hd, hMax * .95) : null;
+    var needH = titleR.h + subR.h + (dateR ? dateR.h : 0) + .5;   // .5 = đệm + viền dưới đầu vé
+    HEADH = Math.max(HEADH, needH);
+    t.style.setProperty('--headh', HEADH.toFixed(2) + 'cqw');
     var titleEl = applyFmt(el('div', 'pt__title', t1), cleanFmt(lines.fmt1));
-    titleEl.style.fontSize = headFs(m1, titleFs).toFixed(2) + 'cqw';
+    titleEl.style.fontSize = titleR.fs.toFixed(2) + 'cqw';
     var subEl = applyFmt(el('div', 'pt__sub', t2), cleanFmt(lines.fmt2));
-    subEl.style.fontSize = headFs(m2, subFs).toFixed(2) + 'cqw';
+    subEl.style.fontSize = subR.fs.toFixed(2) + 'cqw';
     left.appendChild(titleEl); left.appendChild(subEl);
     if (o.headDate) {
-      var hd = (d.weekdayLong || d.weekday) + ', NGÀY: ' + d.dd + '/' + d.mm + '/' + d.yyyy;
       var hdEl = el('div', 'pt__sub pt__hdate', hd);
-      var dateFs = hMax * .95;
-      hdEl.style.fontSize = headFs(hd, dateFs).toFixed(2) + 'cqw';
+      hdEl.style.fontSize = dateR.fs.toFixed(2) + 'cqw';
       left.appendChild(hdEl);
     }
     head.appendChild(left);
