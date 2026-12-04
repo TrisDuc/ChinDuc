@@ -37,12 +37,24 @@
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous"/>
     <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
-    <link rel="stylesheet" th:href="(${basePath} ?: '') + 'css/styles.css'" href="../../static/css/styles.css"/>
-    <script defer th:src="(${basePath} ?: '') + 'js/app.js'" src="../../static/js/app.js"></script>
-    <script defer th:src="(${basePath} ?: '') + 'js/calendar.js'" src="../../static/js/calendar.js"></script>
+    <th:block th:replace="~{fragments/layout :: asset('css/styles.css')}"></th:block>
+    <th:block th:replace="~{fragments/layout :: asset('js/app.js')}"></th:block>
+    <th:block th:replace="~{fragments/layout :: asset('js/calendar.js')}"></th:block>
     <!--/* print-core.js phải đứng TRƯỚC print.js và print-settings.js (cùng defer nên chạy đúng thứ tự khai báo) */-->
-    <script defer th:src="(${basePath} ?: '') + 'js/print-core.js'" src="../../static/js/print-core.js"></script>
-    <script defer th:src="(${basePath} ?: '') + 'js/print.js'" src="../../static/js/print.js"></script>
+    <th:block th:replace="~{fragments/layout :: asset('js/print-core.js')}"></th:block>
+    <th:block th:replace="~{fragments/layout :: asset('js/print.js')}"></th:block>
+</th:block>
+
+<!--/* ============ ASSET (CSS/JS nội bộ) — NƠI DUY NHẤT QUẢN LÝ PHIÊN BẢN ============
+     Mọi <link rel="stylesheet"> / <script> nội bộ đều phải đi qua fragment này, KHÔNG viết tay th:href/th:src tới css/ hoặc js/ ở nơi khác.
+     Đổi CSS/JS -> tăng assetVersion bên dưới (vd '1' -> '2') rồi render lại toàn bộ site và deploy: URL đổi thành ...?v=2 nên
+     trình duyệt/CloudFront coi là tài nguyên mới. Dùng: ~{fragments/layout :: asset('js/ten-file.js')} (đường dẫn tính từ gốc site, KHÔNG có / đầu).
+     .css -> <link rel="stylesheet">, .js -> <script defer>. Thứ tự gọi = thứ tự tải. Đường dẫn đã có sẵn '?' thì nối bằng '&v='. */-->
+<th:block th:fragment="asset(path)"
+          th:with="assetVersion='1',
+                   assetUrl=(${basePath} ?: '') + ${path} + (${#strings.contains(path, '?')} ? '&amp;v=' : '?v=') + ${assetVersion}">
+    <link rel="stylesheet" th:if="${#strings.contains(path, '.css')}" th:href="${assetUrl}"/>
+    <script defer th:if="${#strings.contains(path, '.js')}" th:src="${assetUrl}"></script>
 </th:block>
 
 <!--/* ============ HEADER ============

@@ -13,7 +13,7 @@
 <head>
     <th:block th:replace="~{fragments/layout :: htmlHead(|Cài đặt vé dò – Xổ Số Chín Đức|, |Tuỳ chỉnh tên đại lý, chân vé, bố cục, font & cỡ chữ và thứ tự đài của vé dò Miền Nam, Miền Trung, Miền Bắc; lưu trên trình duyệt và chia sẻ bằng liên kết.|)}"></th:block>
     <meta name="robots" content="noindex,follow"/>
-    <script defer th:src="(${basePath} ?: '') + 'js/print-settings.js'" src="../static/js/print-settings.js"></script>
+    <th:block th:replace="~{fragments/layout :: asset('js/print-settings.js')}"></th:block>
 </head>
 <body class="page-settings">
 <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
@@ -37,6 +37,7 @@
             <div class="ps-head__text">
                 <h1 class="page-head__title" id="ps-title">Cài đặt vé dò</h1>
                 <p class="ps-head__lead">Chỉnh một lần, in vé dò đúng ý mỗi lần. Cấu hình lưu ngay trên trình duyệt này, không cần đăng nhập.</p>
+                <p class="ps-head__lead">Lưu ý: Dữ liệu kết quả trên trang này là kết quả mẫu phục vụ xem trước và in thử, không phải kết quả trúng thưởng thực tế hôm nay.</p>
             </div>
         </header>
 

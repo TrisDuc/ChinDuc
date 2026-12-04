@@ -32,10 +32,10 @@
     'thứ sáu': 'T.Sáu', 'thứ bảy': 'T.Bảy', 'chủ nhật': 'C.Nhật'
   };
 
-  /* Trang cài đặt nằm ở gốc site; print.js nằm ở <gốc>js/print.js */
+  /* Trang cài đặt nằm ở gốc site; print.js nằm ở <gốc>js/print.js (src có thể kèm ?v=… nên dùng *= thay vì $=) */
   function settingsUrl() {
     try {
-      var s = document.querySelector('script[src$="js/print.js"]');
+      var s = document.querySelector('script[src*="js/print.js"]');
       return s ? new URL('../cai-dat-in.html', s.src).href : 'cai-dat-in.html';
     } catch (e) { return 'cai-dat-in.html'; }
   }

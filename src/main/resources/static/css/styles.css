@@ -1267,7 +1267,7 @@ a.daynav__btn:hover { border-color: var(--red); background: var(--red); color: #
    ========================================================================== */
 .ps { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
 .ps-noscript { padding: .8rem 1rem; border: 2px dashed var(--red); border-radius: var(--radius-sm); background: var(--red-soft); font-weight: 600; }
-.ps-head__lead { margin-top: .3rem; max-width: 60ch; color: var(--ink-2); }
+.ps-head__lead { margin-top: .3rem; color: var(--ink-2); }
 
 /* Thanh thao tác: dính ở đầu màn hình để Lưu / Chia sẻ / In thử luôn trong tầm tay ở mọi tab */
 .ps-bar {
