@@ -47,12 +47,12 @@
 
 <!--/* ============ ASSET (CSS/JS nội bộ) — NƠI DUY NHẤT QUẢN LÝ PHIÊN BẢN ============
      Mọi <link rel="stylesheet"> / <script> nội bộ đều phải đi qua fragment này, KHÔNG viết tay th:href/th:src tới css/ hoặc js/ ở nơi khác.
-     Đổi CSS/JS -> tăng assetVersion bên dưới (vd '1' -> '2') rồi render lại toàn bộ site và deploy: URL đổi thành ...?v=2 nên
-     trình duyệt/CloudFront coi là tài nguyên mới. Dùng: ~{fragments/layout :: asset('js/ten-file.js')} (đường dẫn tính từ gốc site, KHÔNG có / đầu).
+     assetVersion được máy chủ/generator tự tính bằng SHA-256 của toàn bộ CSS/JS trong static/ (AssetVersion.java), nên mỗi lần đổi
+     CSS/JS URL tự động đổi thành ...?v=<hash> mà không cần sửa tay. Dùng: ~{fragments/layout :: asset('js/ten-file.js')}.
      .css -> <link rel="stylesheet">, .js -> <script defer>. Thứ tự gọi = thứ tự tải. Đường dẫn đã có sẵn '?' thì nối bằng '&v='. */-->
 <th:block th:fragment="asset(path)"
-          th:with="assetVersion='1',
-                   assetUrl=(${basePath} ?: '') + ${path} + (${#strings.contains(path, '?')} ? '&amp;v=' : '?v=') + ${assetVersion}">
+          th:with="ver=${assetVersion} ?: '1',
+                   assetUrl=(${basePath} ?: '') + ${path} + (${#strings.contains(path, '?')} ? '&amp;v=' : '?v=') + ${ver}">
     <link rel="stylesheet" th:if="${#strings.contains(path, '.css')}" th:href="${assetUrl}"/>
     <script defer th:if="${#strings.contains(path, '.js')}" th:src="${assetUrl}"></script>
 </th:block>

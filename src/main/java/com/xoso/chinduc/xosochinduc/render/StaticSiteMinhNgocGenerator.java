@@ -895,6 +895,7 @@ public class StaticSiteMinhNgocGenerator {
         vars.put("sourceUrl", null);
         vars.put("demo", provider.isDemo());
         vars.put("shop", SiteInfo.model());           // thông tin đại lý cho header/footer
+        vars.put("assetVersion", AssetVersion.resolve(staticDir));
         return vars;
     }
 

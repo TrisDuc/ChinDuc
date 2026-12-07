@@ -136,8 +136,8 @@ Resources:
           AllowedMethods: [GET, HEAD]
           CachedMethods: [GET, HEAD]
           Compress: true
-          # Managed policy "CachingOptimized": Minimum TTL = 1 giay nen s-maxage cua HTML duoc ton trong
-          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          # Custom policy "XoSoChinDuc-Revalidation": MinTTL=0, DefaultTTL=0, MaxTTL=31536000, whitelist query 'v'
+          CachePolicyId: b8a6eec1-841f-45aa-b7ba-785bb85e4417
         # SEO: 404 va 403 (S3 tra 403 khi thieu object) deu tra ve ma 404 that voi /404.html (da noindex) - tranh "soft 404".
         # Muc nay da dat dung, khong can sua gi them.
         CustomErrorResponses:
@@ -170,10 +170,9 @@ Resources:
           WINDOW_SOUTH: !Ref WindowSouth
           WINDOW_CENTRAL: !Ref WindowCentral
           WINDOW_NORTH: !Ref WindowNorth
-          # Trang con cap nhat: CloudFront giu rat ngan de nguoi dung tai lai la thay ban moi
-          CACHE_CONTROL_SHORT: 'public, max-age=0, s-maxage=30'
-          # Trang theo ngay cua mien da hoan tat (khong con thay doi)
-          CACHE_CONTROL_LONG: 'public, max-age=300, s-maxage=3600'
+          # HTML luon revalidate o browser va CloudFront de nhan ngay assetVersion (?v=...) moi
+          CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
+          CACHE_CONTROL_LONG: 'no-cache, max-age=0, must-revalidate'
           # SEO (chua bat - xem khoi chu thich "SEO - CHUA TRIEN KHAI" o phan Parameters): bo comment 2 dong khi da co ten mien.
           # Khong dat bien nay thi Lambda va generator van chay binh thuong, chi bo qua canonical, sitemap.xml, robots.txt.
           # SITE_BASE_URL: !Ref SiteBaseUrl

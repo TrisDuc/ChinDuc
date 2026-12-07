@@ -50,8 +50,8 @@ public record PublishConfig(
                 required(env, "SITE_BUCKET"),
                 Path.of(optional(env, "OUTPUT_DIR", "/tmp/site")),
                 windows,
-                optional(env, "CACHE_CONTROL_SHORT", "public, max-age=0, s-maxage=30"),
-                optional(env, "CACHE_CONTROL_LONG", "public, max-age=300, s-maxage=3600"),
+                optional(env, "CACHE_CONTROL_SHORT", "no-cache, max-age=0, must-revalidate"),
+                optional(env, "CACHE_CONTROL_LONG", "no-cache, max-age=0, must-revalidate"),
                 SiteUrls.normalizeBase(env.apply("SITE_BASE_URL")));     // tuỳ chọn: thiếu thì không canonical/sitemap/robots
     }
 

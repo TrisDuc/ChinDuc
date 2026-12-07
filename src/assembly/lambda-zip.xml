@@ -12,8 +12,9 @@
             <directory>${project.build.outputDirectory}</directory>
             <outputDirectory>/</outputDirectory>
             <excludes>
-                <!-- static assets chỉ đưa lên S3 một lần (aws s3 sync), không cần trong Lambda -->
-                <exclude>static/**</exclude>
+                <!-- Giu static/css/** va static/js/** de AssetVersion tinh SHA-256 nhat quan voi S3; chi bo anh/font nang -->
+                <exclude>static/images/**</exclude>
+                <exclude>static/fonts/**</exclude>
             </excludes>
         </fileSet>
     </fileSets>

@@ -54,6 +54,7 @@ build/
 !**/src/test/**/build/
 /output/
 /ui-preview/
+/scripts/
 
 # ==============================
 # AWS SAM
@@ -110,3 +111,7 @@ desktop.ini
 
 
 /src/test/python
+
+cloudfront-distribution-config.backup.json
+cloudfront-distribution-config.update.json
+cf-policy-update.json
