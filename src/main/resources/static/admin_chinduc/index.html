@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <meta name="robots" content="noindex, nofollow"/>
+  <title>Quản trị Thống kê Truy cập – Xổ Số Chín Đức</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --red: #C8191F; --red-dark: #9B1217; --bg: #F6F4F2; --card: #FFFFFF;
+      --ink: #161413; --ink-2: #57534E; --line: rgba(22,20,19,.12);
+      --green: #0E7452; --green-bg: #ECFDF5; --amber: #B45309; --amber-bg: #FFFBEB;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
+    .topbar { background: linear-gradient(135deg, var(--red), var(--red-dark)); color: #fff; padding: .9rem 1.25rem; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; }
+    .topbar h1 { margin: 0; font-size: 1.15rem; font-weight: 800; }
+    .container { width: 100%; max-width: 100%; margin: 0 auto; padding: 1.25rem; }
+    @media (min-width: 1024px) {
+      .container { width: calc(100% - 200px); max-width: 1720px; padding: 1.25rem 0; }
+    }
+    .login-wrap { max-width: 420px; margin: 4rem auto; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.5rem; box-shadow: 0 8px 24px rgba(0,0,0,.07); }
+    .login-wrap h2 { margin: 0 0 .35rem; font-size: 1.25rem; }
+    .login-wrap p { margin: 0 0 1rem; color: var(--ink-2); font-size: .9rem; }
+    .field { display: flex; flex-direction: column; gap: .35rem; margin-bottom: .9rem; }
+    .field label { font-size: .8rem; font-weight: 700; color: var(--ink-2); text-transform: uppercase; }
+    .field input { height: 42px; padding: 0 .8rem; border: 1.5px solid var(--line); border-radius: 8px; font-size: .95rem; }
+    .btn { height: 40px; padding: 0 1rem; border-radius: 8px; border: 0; background: var(--red); color: #fff; font-weight: 700; cursor: pointer; }
+    .btn:hover { background: var(--red-dark); }
+    .btn-ghost { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.4); }
+    .btn-ghost:hover { background: rgba(255,255,255,.28); }
+    .toolbar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+    .pills { display: flex; gap: .4rem; flex-wrap: wrap; }
+    .pill { padding: .4rem .85rem; border-radius: 999px; border: 1px solid var(--line); background: var(--card); font-weight: 600; font-size: .85rem; cursor: pointer; }
+    .pill.is-on { background: var(--red); border-color: var(--red); color: #fff; }
+    .date-range { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; font-size: .85rem; }
+    .date-range input[type="date"] { height: 34px; padding: 0 .5rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); font: inherit; }
+    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .9rem; margin-bottom: 1.1rem; }
+    .kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem; }
+    .kpi__lbl { font-size: .78rem; font-weight: 700; color: var(--ink-2); text-transform: uppercase; }
+    .kpi__val { font-size: 1.65rem; font-weight: 800; margin-top: .25rem; font-variant-numeric: tabular-nums; }
+    .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.15rem; margin-bottom: 1rem; min-width: 0; }
+    .panel__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+    .panel__title { margin: 0; font-size: 1rem; font-weight: 800; }
+    .grid-2 { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+    @media (min-width: 900px) { .grid-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+    .table-wrap { overflow-y: auto; overflow-x: hidden; max-height: 360px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+    .table-wrap--sm { max-height: 250px; }
+    table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; font-size: .85rem; font-variant-numeric: tabular-nums; }
+    th, td { padding: .48rem .65rem; border-bottom: 1px solid var(--line); border-right: 1px solid rgba(22,20,19,.06); text-align: left; white-space: nowrap; overflow: hidden; text-overflow: clip; }
+    th:last-child, td:last-child { border-right: 0; }
+    thead th { position: sticky; top: 0; z-index: 2; font-size: .75rem; text-transform: uppercase; color: var(--ink-2); background: #FAF9F8; box-shadow: inset 0 -1px 0 var(--line); user-select: none; }
+    .col-resizer { position: absolute; top: 0; right: 0; width: 6px; height: 100%; cursor: col-resize; z-index: 3; }
+    .col-resizer:hover, .col-resizer.is-resizing { background: rgba(200,25,31,.35); }
+    @media (max-width: 767px) {
+      .container { padding: .75rem; }
+      .panel { padding: .85rem; }
+      .m-hide { display: none !important; }
+      thead th { font-size: clamp(.6rem, 2.5vw, .72rem); padding: .42rem .35rem; letter-spacing: -.02em; }
+      tbody td { font-size: .78rem; padding: .42rem .35rem; }
+      .tbl-access th:nth-child(1) { width: 30% !important; }
+      .tbl-access th:nth-child(3) { width: 32% !important; }
+      .tbl-access th:nth-child(4) { width: 14% !important; }
+      .tbl-access th:nth-child(8) { width: 24% !important; }
+      .tbl-ips th:nth-child(1) { width: 52% !important; }
+      .tbl-ips th:nth-child(2) { width: 26% !important; }
+      .tbl-ips th:nth-child(3) { width: 22% !important; }
+      .tbl-urls th:nth-child(1) { width: 76% !important; }
+      .tbl-urls th:nth-child(2) { width: 24% !important; }
+      .tbl-errs th:nth-child(1) { width: 32% !important; }
+      .tbl-errs th:nth-child(2) { width: 50% !important; }
+      .tbl-errs th:nth-child(4) { width: 18% !important; }
+    }
+    .badge { display: inline-block; padding: .15rem .5rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+    .b-ok { background: var(--green-bg); color: var(--green); }
+    .b-warn { background: var(--amber-bg); color: var(--amber); }
+    .b-err { background: #FEF2F2; color: var(--red); }
+    .search { height: 34px; padding: 0 .7rem; border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; min-width: 220px; }
+    .err-msg { color: var(--red); font-size: .875rem; font-weight: 600; margin-top: .5rem; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Xổ Số Chín Đức — Thống Kê Truy Cập</h1>
+    <div id="top-actions" hidden>
+      <button type="button" class="btn btn-ghost" id="btn-logout">Đăng xuất</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Login View -->
+    <section id="login-view" class="login-wrap">
+      <h2>Đăng nhập Quản trị</h2>
+      <p>Xem lưu lượng truy cập, thiết bị, cache CloudFront và phát hiện bot cho <strong>vesochinduc.com</strong>.</p>
+      <form id="login-form" autocomplete="off">
+        <div class="field" id="api-url-field">
+          <label for="api-url">Lambda Function URL</label>
+          <input id="api-url" type="url" placeholder="https://xxxxxxxx.lambda-url.ap-southeast-1.on.aws/" autocomplete="off" required/>
+        </div>
+        <div class="field">
+          <label for="username">Tên đăng nhập</label>
+          <input id="username" type="text" autocomplete="off" required/>
+        </div>
+        <div class="field">
+          <label for="pwd">Mật khẩu</label>
+          <input id="pwd" type="password" autocomplete="new-password" required/>
+        </div>
+        <button class="btn" type="submit" style="width:100%">Đăng nhập</button>
+        <p class="err-msg" id="login-err" hidden></p>
+      </form>
+    </section>
+
+    <!-- Dashboard View -->
+    <section id="dash-view" hidden>
+      <div class="toolbar">
+        <div class="pills" id="range-pills">
+          <button type="button" class="pill" data-range="1h">1 giờ</button>
+          <button type="button" class="pill" data-range="6h">6 giờ</button>
+          <button type="button" class="pill is-on" data-range="24h">24 giờ</button>
+          <button type="button" class="pill" data-range="7d">7 ngày</button>
+        </div>
+        <div class="date-range">
+          <label for="date-from">Từ</label>
+          <input type="date" id="date-from"/>
+          <label for="date-to">Đến</label>
+          <input type="date" id="date-to"/>
+          <button type="button" class="pill" id="btn-apply-range">Áp dụng</button>
+        </div>
+        <div>
+          <span id="updated-at" style="font-size:.82rem;color:var(--ink-2);margin-right:.6rem"></span>
+          <button type="button" class="btn" id="btn-refresh">Làm mới</button>
+        </div>
+      </div>
+
+      <div class="kpis">
+        <div class="kpi"><div class="kpi__lbl">Tổng Requests</div><div class="kpi__val" id="kpi-req">—</div></div>
+        <div class="kpi"><div class="kpi__lbl">Dung lượng truyền</div><div class="kpi__val" id="kpi-bytes">—</div></div>
+        <div class="kpi"><div class="kpi__lbl">Lỗi 4xx trung bình</div><div class="kpi__val" id="kpi-4xx">—</div></div>
+        <div class="kpi"><div class="kpi__lbl">Tỷ lệ Cache Hit (Log)</div><div class="kpi__val" id="kpi-hit">—</div></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel__head"><h2 class="panel__title">Lưu lượng truy cập theo thời gian</h2></div>
+        <canvas id="traffic-chart" height="90"></canvas>
+      </div>
+
+      <div class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">Nhật ký truy cập gần nhất (Trang HTML)</h2>
+          <input id="log-filter" class="search" type="search" placeholder="Lọc theo IP, URL, Status..."/>
+        </div>
+        <div class="table-wrap">
+          <table class="tbl-access">
+            <thead><tr><th style="width:13%">Thời gian (VN)</th><th class="m-hide" style="width:15%">IP</th><th style="width:25%">URL</th><th style="width:7%">Status</th><th class="m-hide" style="width:9%">Cache</th><th class="m-hide" style="width:8%">Phản hồi</th><th class="m-hide" style="width:9%">Trạm Edge</th><th style="width:14%">Thiết bị</th></tr></thead>
+            <tbody id="tbl-access"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel">
+          <div class="panel__head"><h2 class="panel__title">Top IP &amp; Phát hiện Bot</h2></div>
+          <div class="table-wrap">
+            <table class="tbl-ips">
+              <thead><tr><th style="width:46%">IP</th><th style="width:18%">Số request</th><th style="width:16%">Số trang</th><th class="m-hide" style="width:20%">Đánh giá</th></tr></thead>
+              <tbody id="tbl-ips"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="panel">
+          <div class="panel__head"><h2 class="panel__title">Top Trang xem nhiều &amp; Lỗi 403/404</h2></div>
+          <div class="table-wrap table-wrap--sm" style="margin-bottom:1rem">
+            <table class="tbl-urls">
+              <thead><tr><th style="width:78%">URL phổ biến</th><th style="width:22%">Lượt xem</th></tr></thead>
+              <tbody id="tbl-urls"></tbody>
+            </table>
+          </div>
+          <div class="table-wrap table-wrap--sm">
+            <table class="tbl-errs">
+              <thead><tr><th style="width:28%">IP lỗi</th><th style="width:44%">URL lỗi 403/404</th><th class="m-hide" style="width:14%">Status</th><th style="width:14%">Số lần</th></tr></thead>
+              <tbody id="tbl-errs"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      // Dán AdminApiUrl (lấy từ sam deploy / describe-stacks) vào chuỗi bên dưới để khách hàng không cần nhập URL:
+      var HARDCODED_API_URL = "https://37lgg7u6utw4ehmqwix7r74qwa0apedk.lambda-url.ap-southeast-1.on.aws/";
+      var DEFAULT_API_URL = HARDCODED_API_URL || localStorage.getItem("xscd.admin.api") || "";
+      var TOKEN_KEY = "xscd.admin.token";
+      var state = { range: "24h", from: "", to: "", accessRows: [], chart: null };
+
+      var $ = function (id) { return document.getElementById(id); };
+      function clearInputs() {
+        if ($("username")) $("username").value = "";
+        if ($("pwd")) $("pwd").value = "";
+        if ($("log-filter")) $("log-filter").value = "";
+      }
+      clearInputs();
+      window.addEventListener("pageshow", clearInputs);
+      if (HARDCODED_API_URL) {
+        $("api-url").value = HARDCODED_API_URL;
+        $("api-url-field").hidden = true;
+      } else if (DEFAULT_API_URL) {
+        $("api-url").value = DEFAULT_API_URL;
+      }
+      var todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+      $("date-to").max = todayStr;
+      $("date-from").max = todayStr;
+      $("date-to").value = todayStr;
+      $("date-from").value = todayStr;
+
+      function apiUrl() { return ($("api-url").value || DEFAULT_API_URL).trim().replace(/\/+$/, ""); }
+      function token() { return sessionStorage.getItem(TOKEN_KEY); }
+
+      function parseDevice(ua) {
+        if (!ua) return "Không rõ";
+        if (/bot|crawl|spider|slurp|curl|python/i.test(ua)) return "Bot / Crawler";
+        var browser = /Edg/i.test(ua) ? "Edge" : /Chrome/i.test(ua) ? "Chrome" : /Safari/i.test(ua) ? "Safari" : /Firefox/i.test(ua) ? "Firefox" : "Khác";
+        var os = /iPhone|iPad/i.test(ua) ? "iPhone/iPad" : /Android/i.test(ua) ? "Android" : /Windows/i.test(ua) ? "Windows" : /Mac OS/i.test(ua) ? "macOS" : "Khác";
+        return browser + " / " + os;
+      }
+
+      function fmtVnTime(ts) {
+        if (!ts) return "";
+        var d = new Date(ts.replace(" ", "T") + (ts.endsWith("Z") ? "" : "Z"));
+        return isNaN(d) ? ts : d.toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
+      }
+
+      function fmtBytes(b) {
+        if (b >= 1e9) return (b / 1e9).toFixed(2) + " GB";
+        if (b >= 1e6) return (b / 1e6).toFixed(2) + " MB";
+        if (b >= 1e3) return (b / 1e3).toFixed(1) + " KB";
+        return Math.round(b) + " B";
+      }
+
+      async function loadData() {
+        var qs = state.from && state.to
+          ? "from=" + encodeURIComponent(state.from) + "&to=" + encodeURIComponent(state.to)
+          : "range=" + encodeURIComponent(state.range);
+        var res = await fetch(apiUrl() + "/?" + qs, {
+          headers: { "Authorization": "Bearer " + token() }
+        });
+        if (res.status === 401) { logout(); return; }
+        var data = await res.json();
+        if (!res.ok) { alert(data.error || "Không tải được dữ liệu"); return; }
+        $("updated-at").textContent = "Cập nhật: " + fmtVnTime(data.generatedAt);
+        renderKpis(data);
+        renderChart(data.metrics || {});
+        state.accessRows = data.accessLogs || [];
+        renderAccessTable();
+        renderSimpleTables(data);
+      }
+
+      function renderKpis(data) {
+        var reqVals = (data.metrics && data.metrics.requests && data.metrics.requests.values) || [];
+        var byteVals = (data.metrics && data.metrics.bytes && data.metrics.bytes.values) || [];
+        var errVals = (data.metrics && data.metrics.err4xx && data.metrics.err4xx.values) || [];
+        var totalReq = reqVals.reduce(function (a, b) { return a + b; }, 0);
+        var totalBytes = byteVals.reduce(function (a, b) { return a + b; }, 0);
+        var avg4xx = errVals.length ? (errVals.reduce(function (a, b) { return a + b; }, 0) / errVals.length) : 0;
+        var logs = data.accessLogs || [];
+        var hits = logs.filter(function (r) { return r.cache === "Hit" || r.cache === "RefreshHit"; }).length;
+        $("kpi-req").textContent = totalReq.toLocaleString("vi-VN");
+        $("kpi-bytes").textContent = fmtBytes(totalBytes);
+        $("kpi-4xx").textContent = avg4xx.toFixed(2) + "%";
+        $("kpi-hit").textContent = logs.length ? Math.round((hits / logs.length) * 100) + "%" : "—";
+      }
+
+      function renderChart(metrics) {
+        var req = metrics.requests || { timestamps: [], values: [] };
+        var labels = req.timestamps.map(function (t) {
+          return new Date(t).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+        });
+        if (state.chart) state.chart.destroy();
+        state.chart = new Chart($("traffic-chart"), {
+          type: "line",
+          data: {
+            labels: labels,
+            datasets: [{ label: "Requests", data: req.values, borderColor: "#C8191F", backgroundColor: "rgba(200,25,31,.12)", fill: true, tension: .25 }]
+          },
+          options: { responsive: true, plugins: { legend: { display: false } } }
+        });
+      }
+
+      function esc(s) {
+        return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
+      }
+
+      function renderAccessTable() {
+        var q = $("log-filter").value.trim().toLowerCase();
+        var rows = state.accessRows.filter(function (r) {
+          if (!q) return true;
+          return [r.ip, r.url, r.status, r.cache, r.ua].join(" ").toLowerCase().includes(q);
+        });
+        $("tbl-access").innerHTML = rows.map(function (r) {
+          var st = Number(r.status);
+          var cls = st >= 400 ? "b-err" : (st === 304 ? "b-warn" : "b-ok");
+          var ms = r.latency ? Math.round(Number(r.latency) * 1000) + " ms" : "—";
+          var tm = fmtVnTime(r["@timestamp"]);
+          var dev = parseDevice(r.ua);
+          return "<tr><td title='" + esc(tm) + "'>" + esc(tm) + "</td><td class='m-hide' title='" + esc(r.ip) + "'>" + esc(r.ip) +
+            "</td><td title='" + esc(r.url) + "'>" + esc(r.url) + "</td><td><span class='badge " + cls + "'>" + st +
+            "</span></td><td class='m-hide'>" + esc(r.cache) + "</td><td class='m-hide'>" + ms + "</td><td class='m-hide'>" + esc(r.edge) +
+            "</td><td title='" + esc(r.ua) + "'>" + esc(dev) + "</td></tr>";
+        }).join("");
+      }
+
+      function renderSimpleTables(data) {
+        $("tbl-ips").innerHTML = (data.topIps || []).map(function (r) {
+          var req = Number(r.requests || 0);
+          var badge = req >= 200 ? "<span class='badge b-warn'>Nghi Bot</span>" : "<span class='badge b-ok'>Bình thường</span>";
+          return "<tr><td title='" + esc(r.ip) + "'>" + esc(r.ip) + "</td><td>" + req + "</td><td>" + (r.pages || 0) + "</td><td class='m-hide'>" + badge + "</td></tr>";
+        }).join("");
+        $("tbl-urls").innerHTML = (data.topUrls || []).map(function (r) {
+          return "<tr><td title='" + esc(r.url) + "'>" + esc(r.url) + "</td><td>" + r.views + "</td></tr>";
+        }).join("");
+        $("tbl-errs").innerHTML = (data.errors || []).map(function (r) {
+          return "<tr><td title='" + esc(r.ip) + "'>" + esc(r.ip) + "</td><td title='" + esc(r.url) + "'>" + esc(r.url) +
+            "</td><td class='m-hide'><span class='badge b-err'>" + r.status + "</span></td><td>" + r.count + "</td></tr>";
+        }).join("");
+      }
+
+      function initResizableColumns() {
+        document.querySelectorAll(".table-wrap table").forEach(function (table) {
+          var ths = Array.prototype.slice.call(table.querySelectorAll("thead th"));
+          ths.forEach(function (th, idx) {
+            if (idx === ths.length - 1 || th.querySelector(".col-resizer")) return;
+            var grip = document.createElement("span");
+            grip.className = "col-resizer";
+            th.appendChild(grip);
+            grip.addEventListener("mousedown", function (e) {
+              e.preventDefault();
+              var nextTh = ths[idx + 1];
+              var totalW = table.offsetWidth;
+              var startX = e.pageX;
+              var startW = th.offsetWidth;
+              var nextW = nextTh.offsetWidth;
+              var minW = 48;
+              grip.classList.add("is-resizing");
+              function onMove(ev) {
+                var dx = ev.pageX - startX;
+                dx = Math.max(minW - startW, Math.min(nextW - minW, dx));
+                th.style.width = (((startW + dx) / totalW) * 100).toFixed(2) + "%";
+                nextTh.style.width = (((nextW - dx) / totalW) * 100).toFixed(2) + "%";
+              }
+              function onUp() {
+                grip.classList.remove("is-resizing");
+                document.removeEventListener("mousemove", onMove);
+                document.removeEventListener("mouseup", onUp);
+              }
+              document.addEventListener("mousemove", onMove);
+              document.addEventListener("mouseup", onUp);
+            });
+          });
+        });
+      }
+      initResizableColumns();
+
+      function showDash() {
+        $("login-view").hidden = true;
+        $("dash-view").hidden = false;
+        $("top-actions").hidden = false;
+        loadData();
+      }
+
+      function logout() {
+        sessionStorage.removeItem(TOKEN_KEY);
+        clearInputs();
+        $("dash-view").hidden = true;
+        $("top-actions").hidden = true;
+        $("login-view").hidden = false;
+      }
+
+      $("login-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        $("login-err").hidden = true;
+        try {
+          localStorage.setItem("xscd.admin.api", apiUrl());
+          var res = await fetch(apiUrl() + "/", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "login", username: $("username").value, password: $("pwd").value })
+          });
+          var data = await res.json();
+          if (!res.ok) throw new Error(data.error || "Tên đăng nhập và mật khẩu không đúng");
+          sessionStorage.setItem(TOKEN_KEY, data.token);
+          clearInputs();
+          showDash();
+        } catch (err) {
+          $("login-err").textContent = err.message;
+          $("login-err").hidden = false;
+        }
+      });
+
+      $("range-pills").addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-range]");
+        if (!btn) return;
+        state.from = "";
+        state.to = "";
+        state.range = btn.getAttribute("data-range");
+        document.querySelectorAll("#range-pills .pill").forEach(function (p) { p.classList.toggle("is-on", p === btn); });
+        $("btn-apply-range").classList.remove("is-on");
+        loadData();
+      });
+
+      $("btn-apply-range").addEventListener("click", function () {
+        var f = $("date-from").value, t = $("date-to").value;
+        if (!f || !t) { alert("Vui lòng chọn đủ Từ ngày và Đến ngày."); return; }
+        if (t < f) { alert("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu."); return; }
+        state.from = f;
+        state.to = t;
+        document.querySelectorAll("#range-pills .pill").forEach(function (p) { p.classList.remove("is-on"); });
+        $("btn-apply-range").classList.add("is-on");
+        loadData();
+      });
+
+      $("btn-refresh").addEventListener("click", loadData);
+      $("btn-logout").addEventListener("click", logout);
+      $("log-filter").addEventListener("input", renderAccessTable);
+
+      if (token() && apiUrl()) showDash();
+    })();
+  </script>
+</body>
+</html>

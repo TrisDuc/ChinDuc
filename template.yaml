@@ -30,6 +30,15 @@ Parameters:
     Type: String
     Default: PriceClass_200
     AllowedValues: [PriceClass_100, PriceClass_200, PriceClass_All]
+  AdminUsername:
+    Type: String
+    Default: admin
+    Description: Ten dang nhap trang /admin_chinduc/
+  AdminPassword:
+    Type: String
+    NoEcho: true
+    Default: ''
+    Description: Mat khau dang nhap trang /admin_chinduc/ (truyen qua --parameter-overrides khi sam deploy)
 
   # ================================================================ SEO - CHUA TRIEN KHAI (cho dang ky ten mien)
   # Muc dich: bat canonical, sitemap.xml, robots.txt. Can ten mien that vi cac URL nay phai la URL tuyet doi, on dinh.
@@ -222,6 +231,42 @@ Resources:
             RetryPolicy:
               MaximumRetryAttempts: 0
 
+  # ---------------------------------------------------------------- Lambda Admin Analytics (/admin_chinduc/)
+  AdminAnalyticsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-admin-analytics'
+      Description: API doc CloudWatch Logs (xosochinduc-cloudwatch) & Metrics cho /admin_chinduc/
+      CodeUri: target/xosochinduc-lambda.zip
+      Handler: com.xoso.chinduc.xosochinduc.admin.AdminAnalyticsHandler::handleRequest
+      Runtime: java21
+      Architectures: [arm64]
+      MemorySize: 512
+      Timeout: 30
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - https://vesochinduc.com
+            - https://d176j7zoydaa00.cloudfront.net
+          AllowMethods: [GET, POST]
+          AllowHeaders: [Content-Type, Authorization]
+      Environment:
+        Variables:
+          ADMIN_USERNAME: !Ref AdminUsername
+          ADMIN_PASSWORD: !Ref AdminPassword
+          LOG_GROUP_NAME: xosochinduc-cloudwatch
+          CF_DISTRIBUTION_ID: !Ref SiteDistribution
+      Policies:
+        - Statement:
+            - Sid: ReadCloudWatchAnalytics
+              Effect: Allow
+              Action:
+                - logs:StartQuery
+                - logs:GetQueryResults
+                - cloudwatch:GetMetricData
+              Resource: '*'
+
 Outputs:
   SiteUrl:
     Description: Dia chi website (CloudFront)
@@ -233,3 +278,6 @@ Outputs:
     Value: !Ref SiteDistribution
   PublishFunctionName:
     Value: !Ref PublishFunction
+  AdminApiUrl:
+    Description: Lambda Function URL cho trang /admin_chinduc/
+    Value: !GetAtt AdminAnalyticsFunctionUrl.FunctionUrl
