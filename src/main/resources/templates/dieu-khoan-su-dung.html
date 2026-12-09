@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead('Điều khoản sử dụng – Xổ Số Chín Đức', 'Điều khoản sử dụng website tra cứu kết quả xổ số kiến thiết ba miền Xổ Số Chín Đức (vesochinduc.com).')}"></th:block>
+</head>
+<body class="page-info">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('HOME')}"></header>
+
+<main id="main" class="container page">
+    <section class="page-head" aria-labelledby="terms-title">
+        <h1 class="page-head__title" id="terms-title">Điều khoản sử dụng</h1>
+        <p class="page-head__date">Cập nhật lần cuối: 09/12/2026</p>
+    </section>
+
+    <section class="panel" style="line-height:1.7">
+        <p style="margin-bottom:.9rem">
+            <strong th:text="|${shop.kicker} ${shop.name}|">Đại lý vé số Chín Đức</strong> là đơn vị vận hành trang thông tin điện tử <strong>vesochinduc.com</strong> nhằm phục vụ nhu cầu tra cứu kết quả xổ số kiến thiết ba miền cho đại lý và khách hàng. Khi truy cập và sử dụng các tiện ích trên website, bạn đồng ý tuân thủ các điều khoản dưới đây.
+        </p>
+
+        <h2 class="panel__title">1. Sử dụng hợp pháp &amp; Tính chất tham khảo của kết quả</h2>
+        <p style="margin-bottom:.9rem">
+            Toàn bộ tính năng tra cứu, dò vé và in vé dò trên website được cung cấp miễn phí nhằm hỗ trợ người dùng. Thông tin kết quả xổ số trên website chỉ mang tính chất tham khảo; trong mọi trường hợp đổi thưởng, vui lòng đối chiếu với biên bản mở thưởng chính thức của Hội đồng Giám sát Xổ số thuộc các Công ty Xổ số Kiến thiết.
+        </p>
+        <p style="margin-bottom:.9rem">
+            Website chỉ phục vụ thông tin xổ số kiến thiết hợp pháp; nghiêm cấm sử dụng website vào các mục đích vi phạm pháp luật, phát tán mã độc, tấn công hệ thống hoặc thu thập dữ liệu trái phép.
+        </p>
+
+        <h2 class="panel__title">2. Liên kết bên thứ ba &amp; Quảng cáo</h2>
+        <p style="margin-bottom:.9rem">
+            Website có thể hiển thị quảng cáo hoặc liên kết đến trang web của bên thứ ba. Các trang này hoạt động độc lập; Xổ Số Chín Đức không chịu trách nhiệm về nội dung, sản phẩm, dịch vụ hoặc giao dịch phát sinh giữa bạn và bên thứ ba.
+        </p>
+
+        <h2 class="panel__title">3. Quyền sở hữu nội dung</h2>
+        <p style="margin-bottom:.9rem">
+            Giao diện, bố cục, biểu trưng và mã nguồn tại website thuộc quyền quản lý của Đại lý vé số Chín Đức. Bạn được phép xem, tra cứu và in vé dò cho mục đích cá nhân hoặc đại lý vé số, nhưng không được sao chép lại toàn bộ trang web để mạo danh thương hiệu.
+        </p>
+
+        <h2 class="panel__title">4. Giới hạn trách nhiệm &amp; Gián đoạn dịch vụ</h2>
+        <p style="margin-bottom:.9rem">
+            Chúng tôi luôn nỗ lực duy trì hệ thống ổn định và cập nhật dữ liệu nhanh nhất có thể, tuy nhiên không cam kết website không bao giờ gặp gián đoạn do sự cố đường truyền Internet, bảo trì hoặc lỗi từ nguồn dữ liệu bên ngoài. Chúng tôi không chịu trách nhiệm đối với các thiệt hại gián tiếp phát sinh từ việc sử dụng thông tin trên website.
+        </p>
+
+        <h2 class="panel__title">5. Chính sách bảo mật &amp; Thay đổi điều khoản</h2>
+        <p>
+            Việc xử lý dữ liệu truy cập và cookie tuân theo <a th:href="(${basePath} ?: '') + 'chinh-sach-bao-mat.html'">Chính sách bảo mật</a> của website. Chúng tôi có thể cập nhật Điều khoản sử dụng này bất kỳ lúc nào mà không cần thông báo trước; việc bạn tiếp tục sử dụng website đồng nghĩa với việc chấp nhận các điều khoản đã cập nhật.
+        </p>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

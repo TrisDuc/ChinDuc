@@ -210,6 +210,7 @@ public class StaticSiteMinhNgocGenerator {
         if (scope == Scope.ALL) {
             renderNotFound(common);
             renderPrintSettings(common, date);
+            renderInfoPages(common);
             copyStaticAssets();
             writeRobotsTxt();
         }
@@ -1036,6 +1037,14 @@ public class StaticSiteMinhNgocGenerator {
         Map<String, Object> vars = new HashMap<>(common);
         vars.put("schedule", scheduleRows(date.getDayOfWeek()));
         renderAndWrite("cai-dat-in", vars, basePathOf(PRINT_SETTINGS_PATH), outputDir.resolve(PRINT_SETTINGS_PATH));
+    }
+
+    /** Các trang thông tin tĩnh (Giới thiệu/Liên hệ, Chính sách bảo mật, Điều khoản sử dụng) ở gốc site. */
+    private void renderInfoPages(Map<String, Object> common) throws IOException {
+        for (String page : List.of("lien-he", "chinh-sach-bao-mat", "dieu-khoan-su-dung")) {
+            String file = page + ".html";
+            renderAndWrite(page, new HashMap<>(common), "", outputDir.resolve(file));
+        }
     }
 
     /**

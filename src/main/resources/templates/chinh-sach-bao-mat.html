@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead('Chính sách bảo mật – Xổ Số Chín Đức', 'Chính sách bảo mật thông tin người dùng, cookie và quảng cáo tại website Xổ Số Chín Đức (vesochinduc.com).')}"></th:block>
+</head>
+<body class="page-info">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('HOME')}"></header>
+
+<main id="main" class="container page">
+    <section class="page-head" aria-labelledby="privacy-title">
+        <h1 class="page-head__title" id="privacy-title">Chính sách bảo mật</h1>
+        <p class="page-head__date">Cập nhật lần cuối: 09/12/2026</p>
+    </section>
+
+    <section class="panel" style="line-height:1.7">
+        <p style="margin-bottom:.9rem">
+            <strong th:text="|${shop.kicker} ${shop.name}|">Đại lý vé số Chín Đức</strong> (<strong>vesochinduc.com</strong>) tôn trọng quyền riêng tư của người truy cập. Chính sách này giải thích cách website thu thập, sử dụng và bảo vệ thông tin khi bạn tra cứu kết quả xổ số.
+        </p>
+
+        <h2 class="panel__title">1. Không yêu cầu đăng ký tài khoản</h2>
+        <p style="margin-bottom:.9rem">
+            Bạn có thể xem kết quả xổ số ba miền, dò vé số và in vé dò hoàn toàn miễn phí mà không cần đăng ký tài khoản hay cung cấp họ tên, email hoặc số điện thoại.
+        </p>
+
+        <h2 class="panel__title">2. Dữ liệu lưu trên trình duyệt (localStorage)</h2>
+        <p style="margin-bottom:.9rem">
+            Tính năng <strong>Cài đặt vé dò</strong> lưu tùy chọn tên đại lý, bố cục in và thứ tự đài trực tiếp trong bộ nhớ trình duyệt (<code>localStorage</code>) trên thiết bị của bạn. Dữ liệu này không được gửi về máy chủ của chúng tôi.
+        </p>
+
+        <h2 class="panel__title">3. Nhật ký truy cập hệ thống (Server / CDN Logs)</h2>
+        <p style="margin-bottom:.9rem">
+            Để đảm bảo an toàn hệ thống, chống tấn công tự động và tối ưu tốc độ tải trang, hạ tầng phân phối nội dung (CDN) có thể ghi nhận các thông số kỹ thuật cơ bản như địa chỉ IP, loại trình duyệt, hệ điều hành, thời gian truy cập và đường dẫn trang được yêu cầu.
+        </p>
+
+        <h2 class="panel__title">4. Cookie và Quảng cáo bên thứ ba (Google AdSense)</h2>
+        <p style="margin-bottom:.9rem">
+            Website có thể sử dụng dịch vụ quảng cáo của bên thứ ba như <strong>Google AdSense</strong>. Google và các đối tác quảng cáo có thể sử dụng cookie (bao gồm cookie DART) để hiển thị quảng cáo phù hợp dựa trên lượt truy cập của bạn tại website này hoặc các trang web khác trên Internet.
+        </p>
+        <p style="margin-bottom:.9rem">
+            Bạn có thể tắt quảng cáo được cá nhân hóa bất cứ lúc nào tại trang <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Cài đặt quảng cáo của Google</a> hoặc tắt cookie trong phần cài đặt trình duyệt.
+        </p>
+
+        <h2 class="panel__title">5. Liên kết tới website bên ngoài</h2>
+        <p style="margin-bottom:.9rem">
+            Website có thể chứa liên kết dẫn tới các trang web bên ngoài hoặc quảng cáo của bên thứ ba. Chúng tôi không kiểm soát và không chịu trách nhiệm về chính sách bảo mật hay nội dung của các trang web đó.
+        </p>
+
+        <h2 class="panel__title">6. Thay đổi chính sách &amp; Liên hệ</h2>
+        <p>
+            Chính sách bảo mật này có thể được cập nhật để phù hợp với quy định pháp luật hoặc hoạt động vận hành website. Mọi thắc mắc vui lòng liên hệ trực tiếp tại địa chỉ <span th:text="${shop.address}">A30/8 QL.50, X. Bình Hưng, TP.HCM</span> hoặc qua <a th:href="(${basePath} ?: '') + 'lien-he.html'">trang Liên hệ</a>.
+        </p>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

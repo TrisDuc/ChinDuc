@@ -43,6 +43,7 @@
     <!--/* print-core.js phải đứng TRƯỚC print.js và print-settings.js (cùng defer nên chạy đúng thứ tự khai báo) */-->
     <th:block th:replace="~{fragments/layout :: asset('js/print-core.js')}"></th:block>
     <th:block th:replace="~{fragments/layout :: asset('js/print.js')}"></th:block>
+    <script async="async" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7514951620485557" crossorigin="anonymous"></script>
 </th:block>
 
 <!--/* ============ ASSET (CSS/JS nội bộ) — NƠI DUY NHẤT QUẢN LÝ PHIÊN BẢN ============
@@ -194,7 +195,9 @@
             <a th:href="(${basePath} ?: '') + 'xsmt/index.html'" href="#">Miền Trung</a>
             <a th:href="(${basePath} ?: '') + 'xsmn/index.html'" href="#">Miền Nam</a>
             <a th:href="(${basePath} ?: '') + 'cai-dat-in.html'" href="#">Cài đặt vé dò</a>
-<!--            <a th:href="(${basePath} ?: '') + 'index.html#dien-toan'" href="#">Điện toán</a>-->
+            <a th:href="(${basePath} ?: '') + 'lien-he.html'" href="#">Giới thiệu &amp; Liên hệ</a>
+            <a th:href="(${basePath} ?: '') + 'chinh-sach-bao-mat.html'" href="#">Chính sách bảo mật</a>
+            <a th:href="(${basePath} ?: '') + 'dieu-khoan-su-dung.html'" href="#">Điều khoản sử dụng</a>
         </nav>
     </div>
 

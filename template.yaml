@@ -182,9 +182,8 @@ Resources:
           # HTML luon revalidate o browser va CloudFront de nhan ngay assetVersion (?v=...) moi
           CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
           CACHE_CONTROL_LONG: 'no-cache, max-age=0, must-revalidate'
-          # SEO (chua bat - xem khoi chu thich "SEO - CHUA TRIEN KHAI" o phan Parameters): bo comment 2 dong khi da co ten mien.
-          # Khong dat bien nay thi Lambda va generator van chay binh thuong, chi bo qua canonical, sitemap.xml, robots.txt.
-          # SITE_BASE_URL: !Ref SiteBaseUrl
+          # SEO & AdSense: bat canonical, sitemap.xml, robots.txt cho domain chinh
+          SITE_BASE_URL: 'https://vesochinduc.com'
       Policies:
         - Statement:
             # HTML cong khai va file trang thai _state/ nam chung mot bucket.
