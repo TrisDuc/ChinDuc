@@ -1,54 +1,97 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <th:block th:replace="~{fragments/layout :: htmlHead('Chính sách bảo mật – Xổ Số Chín Đức', 'Chính sách bảo mật thông tin người dùng, cookie và quảng cáo tại website Xổ Số Chín Đức (vesochinduc.com).')}"></th:block>
+    <th:block th:replace="~{fragments/layout :: htmlHead('Chính sách bảo mật – Xổ Số Chín Đức', 'Chính sách bảo mật của website Xổ Số Chín Đức (vesochinduc.com): dữ liệu lưu trên trình duyệt, nhật ký kỹ thuật, cookie, quảng cáo Google AdSense và quyền của người dùng.')}"></th:block>
 </head>
 <body class="page-info">
 <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
-<header th:replace="~{fragments/layout :: siteHeader('HOME')}"></header>
+<header th:replace="~{fragments/layout :: siteHeader('')}"></header>
 
 <main id="main" class="container page">
     <section class="page-head" aria-labelledby="privacy-title">
         <h1 class="page-head__title" id="privacy-title">Chính sách bảo mật</h1>
-        <p class="page-head__date">Cập nhật lần cuối: 09/12/2026</p>
+        <p class="page-head__date">Có hiệu lực và cập nhật lần cuối: 09/12/2026</p>
     </section>
 
-    <section class="panel" style="line-height:1.7">
-        <p style="margin-bottom:.9rem">
-            <strong th:text="|${shop.kicker} ${shop.name}|">Đại lý vé số Chín Đức</strong> (<strong>vesochinduc.com</strong>) tôn trọng quyền riêng tư của người truy cập. Chính sách này giải thích cách website thu thập, sử dụng và bảo vệ thông tin khi bạn tra cứu kết quả xổ số.
-        </p>
-
-        <h2 class="panel__title">1. Không yêu cầu đăng ký tài khoản</h2>
-        <p style="margin-bottom:.9rem">
-            Bạn có thể xem kết quả xổ số ba miền, dò vé số và in vé dò hoàn toàn miễn phí mà không cần đăng ký tài khoản hay cung cấp họ tên, email hoặc số điện thoại.
-        </p>
-
-        <h2 class="panel__title">2. Dữ liệu lưu trên trình duyệt (localStorage)</h2>
-        <p style="margin-bottom:.9rem">
-            Tính năng <strong>Cài đặt vé dò</strong> lưu tùy chọn tên đại lý, bố cục in và thứ tự đài trực tiếp trong bộ nhớ trình duyệt (<code>localStorage</code>) trên thiết bị của bạn. Dữ liệu này không được gửi về máy chủ của chúng tôi.
-        </p>
-
-        <h2 class="panel__title">3. Nhật ký truy cập hệ thống (Server / CDN Logs)</h2>
-        <p style="margin-bottom:.9rem">
-            Để đảm bảo an toàn hệ thống, chống tấn công tự động và tối ưu tốc độ tải trang, hạ tầng phân phối nội dung (CDN) có thể ghi nhận các thông số kỹ thuật cơ bản như địa chỉ IP, loại trình duyệt, hệ điều hành, thời gian truy cập và đường dẫn trang được yêu cầu.
-        </p>
-
-        <h2 class="panel__title">4. Cookie và Quảng cáo bên thứ ba (Google AdSense)</h2>
-        <p style="margin-bottom:.9rem">
-            Website có thể sử dụng dịch vụ quảng cáo của bên thứ ba như <strong>Google AdSense</strong>. Google và các đối tác quảng cáo có thể sử dụng cookie (bao gồm cookie DART) để hiển thị quảng cáo phù hợp dựa trên lượt truy cập của bạn tại website này hoặc các trang web khác trên Internet.
-        </p>
-        <p style="margin-bottom:.9rem">
-            Bạn có thể tắt quảng cáo được cá nhân hóa bất cứ lúc nào tại trang <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Cài đặt quảng cáo của Google</a> hoặc tắt cookie trong phần cài đặt trình duyệt.
-        </p>
-
-        <h2 class="panel__title">5. Liên kết tới website bên ngoài</h2>
-        <p style="margin-bottom:.9rem">
-            Website có thể chứa liên kết dẫn tới các trang web bên ngoài hoặc quảng cáo của bên thứ ba. Chúng tôi không kiểm soát và không chịu trách nhiệm về chính sách bảo mật hay nội dung của các trang web đó.
-        </p>
-
-        <h2 class="panel__title">6. Thay đổi chính sách &amp; Liên hệ</h2>
+    <section class="panel">
+        <h2 class="panel__title">1. Đơn vị vận hành &amp; liên hệ</h2>
         <p>
-            Chính sách bảo mật này có thể được cập nhật để phù hợp với quy định pháp luật hoặc hoạt động vận hành website. Mọi thắc mắc vui lòng liên hệ trực tiếp tại địa chỉ <span th:text="${shop.address}">A30/8 QL.50, X. Bình Hưng, TP.HCM</span> hoặc qua <a th:href="(${basePath} ?: '') + 'lien-he.html'">trang Liên hệ</a>.
+            Website <strong>vesochinduc.com</strong> do <strong>Hộ kinh doanh Vé Số Chín Đức</strong> (<span th:text="|${shop.kicker} ${shop.name}|">Đại lý vé số Chín Đức</span>) vận hành. Chính sách này giải thích cách website thu thập, sử dụng và bảo vệ thông tin khi bạn tra cứu kết quả xổ số.
+        </p>
+        <dl class="info-list">
+            <dt>Địa chỉ</dt>
+            <dd th:text="${shop.address}">A30/8 QL.50, X. Bình Hưng, TP.HCM</dd>
+            <dt>Email</dt>
+            <dd><a href="mailto:01duchuy@gmail.com">01duchuy@gmail.com</a></dd>
+            <dt>Điện thoại</dt>
+            <dd>
+                <th:block th:each="ph, st : ${shop.phones}">
+                    <a th:href="'tel:' + ${ph.tel}" th:text="${ph.display}" href="tel:0903018221">0903.018.221</a><span th:unless="${st.last}"> · </span>
+                </th:block>
+            </dd>
+        </dl>
+
+        <h2 class="panel__title">2. Không yêu cầu đăng ký tài khoản</h2>
+        <p>
+            Bạn có thể xem kết quả xổ số ba miền, dò vé số và in vé dò hoàn toàn miễn phí mà không cần đăng ký tài khoản hay cung cấp họ tên, email hoặc số điện thoại. Nếu bạn chủ động liên hệ với chúng tôi qua điện thoại hoặc email, thông tin bạn cung cấp chỉ được dùng để phản hồi yêu cầu của bạn.
+        </p>
+
+        <h2 class="panel__title">3. Dữ liệu lưu trên thiết bị của bạn</h2>
+        <p>
+            Tính năng <strong>Cài đặt vé dò</strong> lưu tên đại lý, số điện thoại, bố cục in và thứ tự đài trong bộ nhớ trình duyệt (<code>localStorage</code>) trên thiết bị của bạn. Dữ liệu này không được gửi về máy chủ của chúng tôi và bạn có thể xóa bất cứ lúc nào bằng cách xóa dữ liệu trang web trong trình duyệt.
+        </p>
+        <p>
+            Khi bạn dùng nút <strong>Chia sẻ</strong>, cấu hình được mã hóa vào phần sau dấu <code>#</code> của đường dẫn. Phần này không được gửi tới máy chủ, nhưng bất kỳ ai nhận được đường dẫn đều xem được tên và số điện thoại đại lý trong cấu hình đó, nên hãy chỉ chia sẻ với người bạn tin tưởng.
+        </p>
+
+        <h2 class="panel__title">4. Nhật ký kỹ thuật &amp; hạ tầng</h2>
+        <p>
+            Website được lưu trữ và phân phối bằng các dịch vụ của Amazon Web Services (AWS), và hoạt động của hệ thống được giám sát bằng Amazon CloudWatch. Để bảo đảm an toàn, chống truy cập bất thường và khắc phục sự cố, hạ tầng có thể ghi nhận các thông số kỹ thuật cơ bản như địa chỉ IP, loại trình duyệt, hệ điều hành, thời gian truy cập và đường dẫn trang được yêu cầu. Các thông tin này chỉ dùng cho mục đích vận hành, bảo mật và cải thiện tốc độ, không dùng để xác định danh tính cá nhân của bạn, và được lưu trong thời gian cần thiết cho các mục đích đó.
+        </p>
+        <p>
+            Website <strong>không sử dụng Google Analytics</strong> hay công cụ phân tích hành vi người dùng của bên thứ ba. Nếu thay đổi, chúng tôi sẽ cập nhật chính sách này.
+        </p>
+
+        <h2 class="panel__title">5. Cookie &amp; quảng cáo của bên thứ ba (Google AdSense)</h2>
+        <p>
+            Website có thể sử dụng dịch vụ quảng cáo của bên thứ ba như <strong>Google AdSense</strong>. Google và các đối tác quảng cáo có thể sử dụng cookie (bao gồm cookie DART) để hiển thị quảng cáo dựa trên lượt truy cập của bạn tại website này hoặc các trang web khác. Tìm hiểu thêm về
+            <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">cách Google sử dụng thông tin từ các trang web sử dụng dịch vụ của họ</a>.
+        </p>
+        <p>
+            Bạn có thể tắt quảng cáo được cá nhân hóa tại
+            <a href="https://adssettings.google.com/" target="_blank" rel="noopener noreferrer">Cài đặt quảng cáo của Google</a>,
+            hoặc tại <a href="https://www.aboutads.info/choices/" target="_blank" rel="noopener noreferrer">aboutads.info</a>, hoặc tắt cookie trong phần cài đặt trình duyệt.
+        </p>
+
+        <h2 class="panel__title">6. Bản đồ nhúng từ Google Maps</h2>
+        <p>
+            Trang <a th:href="(${basePath} ?: '') + 'lien-he.html'">Liên hệ</a> nhúng bản đồ của Google Maps. Khi trang này được tải, Google có thể nhận địa chỉ IP của bạn và đặt cookie theo
+            <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">chính sách quyền riêng tư của Google</a>.
+        </p>
+
+        <h2 class="panel__title">7. Liên kết tới website bên ngoài</h2>
+        <p>
+            Website có thể chứa liên kết dẫn tới trang web bên ngoài hoặc quảng cáo của bên thứ ba. Chúng tôi không kiểm soát và không chịu trách nhiệm về chính sách bảo mật hay nội dung của các trang đó.
+        </p>
+
+        <h2 class="panel__title">8. Quyền của bạn</h2>
+        <p>
+            Theo quy định pháp luật Việt Nam về bảo vệ dữ liệu cá nhân, bạn có quyền được biết, yêu cầu truy cập, chỉnh sửa, xóa dữ liệu cá nhân của mình hoặc rút lại sự đồng ý. Do website không yêu cầu tài khoản và không lưu dữ liệu cá nhân của bạn trên máy chủ, các quyền này chủ yếu liên quan tới thông tin bạn chủ động gửi cho chúng tôi qua email hay điện thoại. Hãy gửi yêu cầu tới <a href="mailto:01duchuy@gmail.com">01duchuy@gmail.com</a>.
+        </p>
+
+        <h2 class="panel__title">9. Người dưới 18 tuổi</h2>
+        <p>
+            Website dành cho người từ đủ 18 tuổi trở lên. Chúng tôi không chủ ý thu thập thông tin của người dưới 18 tuổi.
+        </p>
+
+        <h2 class="panel__title">10. Bảo mật</h2>
+        <p>
+            Website được truyền tải qua kết nối HTTPS. Tuy nhiên, không có hệ thống nào an toàn tuyệt đối; chúng tôi áp dụng các biện pháp hợp lý để hạn chế rủi ro nhưng không thể bảo đảm an toàn tuyệt đối.
+        </p>
+
+        <h2 class="panel__title">11. Thay đổi chính sách</h2>
+        <p>
+            Chính sách này có thể được cập nhật để phù hợp với quy định pháp luật hoặc hoạt động vận hành website. Phiên bản mới có hiệu lực từ ngày ghi ở đầu trang. Xem thêm <a th:href="(${basePath} ?: '') + 'dieu-khoan-su-dung.html'">Điều khoản sử dụng</a>.
         </p>
     </section>
 </main>

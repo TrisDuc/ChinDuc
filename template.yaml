@@ -39,6 +39,11 @@ Parameters:
     NoEcho: true
     Default: ''
     Description: Mat khau dang nhap trang /admin_chinduc/ (truyen qua --parameter-overrides khi sam deploy)
+#  BackfillScheduleState:
+#    Type: String
+#    Default: ENABLED
+#    AllowedValues: [ENABLED, DISABLED]
+#    Description: Bat/tat lich backfill du lieu lich su (00:00-06:00 moi 10 phut, lui dan ve 2008-01-01)
 
   # ================================================================ SEO - CHUA TRIEN KHAI (cho dang ky ten mien)
   # Muc dich: bat canonical, sitemap.xml, robots.txt. Can ten mien that vi cac URL nay phai la URL tuyet doi, on dinh.
@@ -265,6 +270,51 @@ Resources:
                 - logs:GetQueryResults
                 - cloudwatch:GetMetricData
               Resource: '*'
+
+  # ---------------------------------------------------------------- Lambda Backfill Lich Su (00:00 - 06:00, moi 10 phut)
+#  BackfillFunction:
+#    Type: AWS::Serverless::Function
+#    Properties:
+#      FunctionName: !Sub '${AWS::StackName}-backfill'
+#      Description: Backfill tung ngay lich su lui ve 2008-01-01 trong khung 00:00-06:00 (moi 10 phut 1 ngay)
+#      CodeUri: target/xosochinduc-lambda.zip
+#      Handler: com.xoso.chinduc.xosochinduc.publish.BackfillPublishHandler::handleRequest
+#      Runtime: java21
+#      Architectures: [arm64]
+#      MemorySize: 1024
+#      Timeout: 180
+#      EventInvokeConfig:
+#        MaximumRetryAttempts: 0
+#      Environment:
+#        Variables:
+#          SITE_BUCKET: !Ref SiteBucket
+#          WINDOW_BACKFILL: '00:00-06:00'
+#          BACKFILL_MIN_DATE: '2008-01-01'
+#          CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
+#          CACHE_CONTROL_LONG: 'no-cache, max-age=0, must-revalidate'
+#          SITE_BASE_URL: 'https://vesochinduc.com'
+#      Policies:
+#        - Statement:
+#            - Sid: BackfillSiteAndCursor
+#              Effect: Allow
+#              Action:
+#                - s3:PutObject
+#                - s3:GetObject
+#              Resource: !Sub '${SiteBucket.Arn}/*'
+#            - Sid: ListBucketForSitemap
+#              Effect: Allow
+#              Action: s3:ListBucket
+#              Resource: !GetAtt SiteBucket.Arn
+#      Events:
+#        BackfillSchedule:
+#          Type: ScheduleV2
+#          Properties:
+#            ScheduleExpression: 'cron(0/10 0-5 * * ? *)'
+#            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+#            State: !Ref BackfillScheduleState
+#            Input: '{}'
+#            RetryPolicy:
+#              MaximumRetryAttempts: 0
 
 Outputs:
   SiteUrl:

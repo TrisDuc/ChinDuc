@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <head>
-    <th:block th:replace="~{fragments/layout :: htmlHead('Giới thiệu & Liên hệ – Xổ Số Chín Đức', 'Thông tin giới thiệu Đại lý vé số Chín Đức: chuyên sỉ & lẻ, đổi số trúng lớn các tỉnh, tra cứu kết quả xổ số kiến thiết ba miền Bắc, Trung, Nam.')}"></th:block>
+    <th:block th:replace="~{fragments/layout :: htmlHead('Giới thiệu & Liên hệ – Xổ Số Chín Đức', 'Thông tin giới thiệu và liên hệ Hộ kinh doanh Vé Số Chín Đức: địa chỉ, điện thoại, email, giờ làm việc, tra cứu kết quả xổ số kiến thiết ba miền Bắc, Trung, Nam.')}"></th:block>
 </head>
 <body class="page-info">
 <a class="skip-link" href="#main">Bỏ qua điều hướng</a>
-<header th:replace="~{fragments/layout :: siteHeader('HOME')}"></header>
+<!--/* Trang thông tin không thuộc mục nào trên thanh điều hướng chính: truyền '' để không đánh dấu "Trang chủ" */-->
+<header th:replace="~{fragments/layout :: siteHeader('')}"></header>
 
 <main id="main" class="container page">
     <section class="page-head" aria-labelledby="contact-title">
@@ -15,7 +16,7 @@
 
     <section class="panel" aria-labelledby="about-sec">
         <h2 class="panel__title" id="about-sec">Về Đại lý vé số Chín Đức</h2>
-        <p style="margin-bottom:.75rem">
+        <p>
             <strong th:text="|${shop.kicker} ${shop.name}|">Đại lý vé số Chín Đức</strong>
             (<strong th:text="${shop.taglineLead}">Chuyên sỉ &amp; lẻ</strong> <span th:text="${shop.taglineRest}">– đổi số trúng lớn các tỉnh</span>)
             cung cấp cổng thông tin tra cứu kết quả xổ số kiến thiết ba miền Bắc – Trung – Nam hoàn toàn miễn phí.
@@ -29,22 +30,44 @@
     </section>
 
     <section class="panel" aria-labelledby="addr-sec">
-        <h2 class="panel__title" id="addr-sec">Thông tin liên hệ &amp; Địa chỉ</h2>
-        <p style="margin-bottom:.5rem">
-            <strong>Địa chỉ:</strong>
-            <span th:text="${shop.address}">A30/8 QL.50, X. Bình Hưng, Thành phố Hồ Chí Minh</span>
+        <h2 class="panel__title" id="addr-sec">Thông tin liên hệ</h2>
+        <dl class="info-list">
+            <dt>Đơn vị</dt>
+            <dd>Hộ kinh doanh Vé Số Chín Đức (đại lý vé số)</dd>
+            <dt>Địa chỉ</dt>
+            <dd th:text="${shop.address}">A30/8 QL.50, X. Bình Hưng, Thành phố Hồ Chí Minh</dd>
+            <dt>Điện thoại</dt>
+            <dd>
+                <th:block th:each="ph, st : ${shop.phones}">
+                    <a th:href="'tel:' + ${ph.tel}" th:text="${ph.display}" href="tel:0903018221" style="font-weight:700">0903.018.221</a><span th:unless="${st.last}"> · </span>
+                </th:block>
+            </dd>
+            <dt>Email</dt>
+            <dd><a href="mailto:01duchuy@gmail.com">01duchuy@gmail.com</a></dd>
+            <dt>Giờ làm việc</dt>
+            <dd>6:00 – 18:00</dd>
+        </dl>
+        <p>
+            <a class="btn" target="_blank" rel="noopener noreferrer"
+               href="https://www.google.com/maps/search/?api=1&amp;query=A30%2F8%20Qu%E1%BB%91c%20l%E1%BB%99%2050%2C%20B%C3%ACnh%20H%C6%B0ng%2C%20H%E1%BB%93%20Ch%C3%AD%20Minh">Chỉ đường bằng Google Maps</a>
         </p>
-        <p style="margin-bottom:1rem">
-            <strong>Điện thoại hỗ trợ:</strong>
-            <th:block th:each="ph, st : ${shop.phones}">
-                <a th:href="'tel:' + ${ph.tel}" th:text="${ph.display}" href="tel:0903018221" style="font-weight:700">0903.018.221</a><span th:unless="${st.last}"> · </span>
-            </th:block>
-        </p>
-        <div style="border-radius:12px;overflow:hidden;border:1px solid var(--line)">
+        <div class="map-embed">
             <iframe title="Bản đồ Đại lý vé số Chín Đức"
-                    src="https://maps.google.com/maps?q=A30/8%20QL50,%20B%C3%ACnh%20H%C6%B0ng,%20B%C3%ACnh%20Ch%C3%A1nh,%20H%E1%BB%93%20Ch%C3%AD%20Minh&amp;t=&amp;z=15&amp;ie=UTF8&amp;iwloc=&amp;output=embed"
+                    src="https://maps.google.com/maps?q=A30/8%20Qu%E1%BB%91c%20l%E1%BB%99%2050,%20B%C3%ACnh%20H%C6%B0ng,%20H%E1%BB%93%20Ch%C3%AD%20Minh&amp;t=&amp;z=15&amp;ie=UTF8&amp;iwloc=&amp;output=embed"
                     width="100%" height="340" style="border:0;display:block" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
         </div>
+    </section>
+
+    <section class="panel" aria-labelledby="report-sec">
+        <h2 class="panel__title" id="report-sec">Báo lỗi kết quả &amp; hỗ trợ</h2>
+        <p>
+            Nếu bạn thấy kết quả trên website khác với biên bản mở thưởng chính thức, vui lòng gọi điện hoặc gửi email trong giờ làm việc, kèm theo <strong>ngày mở thưởng</strong>, <strong>tên đài</strong>, <strong>tên giải</strong> và <strong>số bạn thấy sai</strong> để chúng tôi kiểm tra và chỉnh sửa.
+        </p>
+        <p>
+            Mọi thắc mắc về vé số, đổi thưởng hoặc cách dùng tính năng dò vé và in vé dò cũng được tiếp nhận qua số điện thoại và email ở trên. Thông tin về cách chúng tôi xử lý dữ liệu xem tại
+            <a th:href="(${basePath} ?: '') + 'chinh-sach-bao-mat.html'">Chính sách bảo mật</a> và
+            <a th:href="(${basePath} ?: '') + 'dieu-khoan-su-dung.html'">Điều khoản sử dụng</a>.
+        </p>
     </section>
 </main>
 

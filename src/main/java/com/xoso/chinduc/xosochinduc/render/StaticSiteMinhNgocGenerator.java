@@ -156,6 +156,9 @@ public class StaticSiteMinhNgocGenerator {
     /** Phạm vi ngày của lần sinh hiện tại — dùng để tìm kỳ gần nhất của từng đài khi dựng danh sách chọn đài. */
     private SiteCalendar calendar;
 
+    /** Khi true (backfill lịch sử), chỉ ghi archivePath, tuyệt đối không ghi đè các trang latest (index.html, xsmb/index.html...). */
+//    private boolean archiveOnly;
+
     /**
      * Phạm vi một lần sinh trang. {@link #ALL} là hành vi gốc (chạy local / khởi tạo site). Bốn phạm vi còn lại dành cho
      * Lambda cập nhật theo giờ mở thưởng: mỗi phạm vi chỉ ghi các trang của riêng nó và KHÔNG đụng tới trang khác.
@@ -198,6 +201,7 @@ public class StaticSiteMinhNgocGenerator {
 
     /** Như {@link #generate(LocalDate)} nhưng chỉ ghi các trang thuộc {@code scope}. */
     public void generate(LocalDate date, Scope scope) throws IOException {
+//        this.archiveOnly = false;
         SiteCalendar cal = new SiteCalendar(date, NAV_WINDOW_DAYS);   // chỉ để điều hướng, xem NAV_WINDOW_DAYS
         this.calendar = cal;
         checkStationSlugs();
@@ -218,6 +222,31 @@ public class StaticSiteMinhNgocGenerator {
         System.out.println("Đã tạo " + pagesWritten + " trang tĩnh cho ngày " + date.format(DATE_DISPLAY)
                 + " tại " + outputDir.toAbsolutePath());
     }
+
+//    /**
+//     * Chỉ sinh các trang lưu trữ theo ngày (ngay/yyyy/MM/dd, xsmb/yyyy/MM/dd, xsmt/..., xsmn/...) cho backfill lịch sử;
+//     * KHÔNG ghi đè trang "mới nhất" (index.html, xsmb/index.html...) và KHÔNG ghi lại 404/cai-dat-in/static assets.
+//     */
+//    public void generateArchiveOnly(LocalDate date) throws IOException {
+//        this.archiveOnly = true;
+//        try {
+//            SiteCalendar cal = new SiteCalendar(date, NAV_WINDOW_DAYS);
+//            this.calendar = cal;
+//            checkStationSlugs();
+//            pagesWritten = 0;
+//            Map<String, Object> common = commonVars();
+//            common.put("navLatest", Map.of(
+//                    "mb", "xsmb/index.html",
+//                    "mt", "xsmt/index.html",
+//                    "mn", "xsmn/index.html"));
+//            renderDay(cal, date, common, Scope.NORTH);
+//            renderDay(cal, date, common, Scope.CENTRAL);
+//            renderDay(cal, date, common, Scope.SOUTH);
+//            renderDay(cal, date, common, Scope.HOME);
+//        } finally {
+//            this.archiveOnly = false;
+//        }
+//    }
 
     // ---------------------------------------------------------------- điều hướng chính
 
