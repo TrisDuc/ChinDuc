@@ -107,13 +107,15 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
             String range = qs != null && qs.get("range") != null ? qs.get("range").toString() : "24h";
             String fromParam = qs != null && qs.get("from") != null ? qs.get("from").toString() : null;
             String toParam = qs != null && qs.get("to") != null ? qs.get("to").toString() : null;
-            return response(200, fetchAnalytics(range, fromParam, toParam));
+            String limitParam = qs != null && qs.get("limit") != null ? qs.get("limit").toString() : "200";
+            int accessLimit = "all".equalsIgnoreCase(limitParam) ? 10000 : Math.max(1, Math.min(10000, Integer.parseInt(limitParam)));
+            return response(200, fetchAnalytics(range, fromParam, toParam, accessLimit));
         } catch (Exception e) {
             return response(500, Map.of("error", e.getMessage() != null ? e.getMessage() : "Internal error"));
         }
     }
 
-    private Map<String, Object> fetchAnalytics(String range, String fromParam, String toParam) throws InterruptedException {
+    private Map<String, Object> fetchAnalytics(String range, String fromParam, String toParam, int accessLimit) throws InterruptedException {
         ZoneId vn = ZoneId.of("Asia/Ho_Chi_Minh");
         Instant now = Instant.now();
         Instant start;
@@ -148,8 +150,7 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
                        `x-edge-location` as edge
                 | filter `cs-uri-stem` not like /\\.(css|js|png|gif|ico|woff2)$/
                 | sort @timestamp desc
-                | limit 100
-                """;
+                | limit\s""" + accessLimit;
 
         String qTopIps = """
                 fields `c-ip` as ip, `cs-uri-stem` as url
@@ -181,13 +182,16 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
 
         Map<String, Object> metrics = fetchCloudFrontMetrics(start, end, hours);
 
+        List<Map<String, String>> accessRows = awaitQuery(idAccess);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("range", (fromParam != null && toParam != null) ? (fromParam + ".." + toParam) : range);
         out.put("startAt", start.toString());
         out.put("endAt", end.toString());
         out.put("generatedAt", now.toString());
+        out.put("accessLimit", accessLimit);
+        out.put("hasMore", accessRows.size() >= accessLimit && accessLimit < 10000);
         out.put("metrics", metrics);
-        out.put("accessLogs", awaitQuery(idAccess));
+        out.put("accessLogs", accessRows);
         out.put("topIps", awaitQuery(idIps));
         out.put("errors", awaitQuery(idErrors));
         out.put("topUrls", awaitQuery(idUrls));
