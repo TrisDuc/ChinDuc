@@ -41,20 +41,31 @@
             </div>
         </header>
 
-        <!--/* Thanh thao tác: luôn thấy được ở mọi tab. Nút Chia sẻ được làm nổi bật, dùng được kể cả khi chưa Lưu. */-->
+        <!--/* Thanh thao tác tổng quát: luôn thấy được ở mọi tab (Undo/Redo, Khôi phục, Xuất/Nhập, Chia sẻ, Lưu, In thử). */-->
         <div class="ps-bar" data-ps-bar>
-            <p class="ps-bar__state" data-ps-state role="status" aria-live="polite">Cấu hình trên máy này</p>
+            <div class="ps-bar__left">
+                <p class="ps-bar__state" data-ps-state role="status" aria-live="polite">Cấu hình trên máy này</p>
+                <div class="ps-bar__hist" role="group" aria-label="Lịch sử và khôi phục">
+                    <button type="button" class="ps-ibtn" data-ps-undo title="Hoàn tác (Ctrl+Z)" aria-label="Hoàn tác" disabled>↶ Undo</button>
+                    <button type="button" class="ps-ibtn" data-ps-redo title="Làm lại (Ctrl+Y)" aria-label="Làm lại" disabled>↷ Redo</button>
+                    <button type="button" class="ps-ibtn" data-ps-restore-saved title="Khôi phục về bản đã lưu gần nhất">↺ Bản đã lưu</button>
+                    <button type="button" class="ps-ibtn ps-ibtn--danger" data-ps-reset title="Đặt lại toàn bộ cài đặt về mặc định">⟲ Mặc định</button>
+                </div>
+            </div>
             <div class="ps-bar__btns">
+                <button type="button" class="ps-ibtn" data-ps-export title="Tải cấu hình ra file JSON dự phòng">⬇ JSON</button>
+                <button type="button" class="ps-ibtn" data-ps-import title="Nạp cấu hình từ file JSON">⬆ JSON</button>
+                <input type="file" accept="application/json,.json" data-ps-import-file hidden/>
                 <button type="button" class="ps-btn ps-btn--share" data-ps-share>
-                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M7.5 10.5 12.5 7.5M7.5 12.5l5 3M15 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span><span class="ps-lbl-long">Chia sẻ cấu hình</span><span class="ps-lbl-short">Chia sẻ</span></span>
+                    <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M7.5 10.5 12.5 7.5M7.5 12.5l5 3M15 7a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM5 12a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM15 17a2 2 0 1 0 0-4 2 2 0 0 0 0 4z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    <span><span class="ps-lbl-long">Chia sẻ</span><span class="ps-lbl-short">Chia sẻ</span></span>
                 </button>
                 <button type="button" class="ps-btn ps-btn--save" data-ps-save>
-                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M4 3.5h9l3 3V16a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 4 16zM7 3.5v4h5v-4M6.5 16.5v-5h7v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+                    <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M4 3.5h9l3 3V16a.5.5 0 0 1-.5.5h-11A.5.5 0 0 1 4 16zM7 3.5v4h5v-4M6.5 16.5v-5h7v5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
                     <span><span class="ps-lbl-long">Lưu cấu hình</span><span class="ps-lbl-short">Lưu</span></span>
                 </button>
                 <button type="button" class="ps-btn ps-btn--print" data-ps-print>
-                    <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M5.5 7V3h9v4M5.5 14H3.5v-5.5h13V14h-2M5.5 11.5h9V17h-9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                    <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true"><path d="M5.5 7V3h9v4M5.5 14H3.5v-5.5h13V14h-2M5.5 11.5h9V17h-9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
                     <span>In thử</span>
                 </button>
             </div>
@@ -69,7 +80,7 @@
                 <div class="ps-tabs" role="tablist" aria-label="Các mục cài đặt vé dò" data-ps-tabs>
                     <button type="button" role="tab" id="ps-tab-agency" class="ps-tab is-on" data-ps-tab="agency" aria-selected="true" aria-controls="ps-panel-agency">Thông tin đại lý</button>
                     <button type="button" role="tab" id="ps-tab-layout" class="ps-tab" data-ps-tab="layout" aria-selected="false" aria-controls="ps-panel-layout" tabindex="-1">Bố cục bản in</button>
-                    <button type="button" role="tab" id="ps-tab-typography" class="ps-tab" data-ps-tab="typography" aria-selected="false" aria-controls="ps-panel-typography" tabindex="-1">Font &amp; cỡ chữ</button>
+                    <button type="button" role="tab" id="ps-tab-typography" class="ps-tab" data-ps-tab="typography" aria-selected="false" aria-controls="ps-panel-typography" tabindex="-1">Tùy chỉnh Font + Size</button>
                     <button type="button" role="tab" id="ps-tab-preview" class="ps-tab ps-tab--preview" data-ps-tab="preview" aria-selected="false" aria-controls="ps-preview" tabindex="-1">Preview</button>
                 </div>
 
@@ -87,20 +98,16 @@
                     <h2 class="ps-section">Thứ tự đài</h2>
                     <p class="ps-help">Chọn thứ tự các đài hiện trên vé theo từng thứ. Dấu <strong>*</strong> là thứ tự mặc định.</p>
                     <div class="ps-cards" data-ps-stations></div>
-                    <p class="ps-reset">
-                        <button type="button" class="ps-link" data-ps-reset>
-                            Đặt lại tất cả về mặc định
-                        </button>
-
-                        <button type="button" class="ps-link" data-ps-restore-saved>
-                            Khôi phục trạng thái đã lưu
-                        </button>
-                    </p>
                 </div>
 
-                <!--/* Tab 3 — Font & cỡ chữ: 9 dropdown preset font (3 miền × 3 loại), độc lập với tab Bố cục. Dựng bằng JS */-->
+                <!--/* Tab 3 — Tùy chỉnh Font + Size (VIP): Bộ tinh chỉnh trực quan + CSS Bảng In Vé Dò (4/A4, 6/A4, 1/A4) + Preset nhanh. Dựng bằng JS */-->
                 <div class="ps-panel" id="ps-panel-typography" role="tabpanel" aria-labelledby="ps-tab-typography" data-ps-panel="typography" hidden>
-                    <p class="ps-help">Chọn font và cỡ chữ cho từng miền và từng loại giấy. Đổi font không làm đổi bố cục đã chọn ở tab <strong>Bố cục bản in</strong>.</p>
+                    <p class="ps-help">Tự chỉnh chi tiết <strong>font chữ, cỡ chữ từng vùng (đầu vé, tên đài, số giải, ĐB, G8, chân vé), độ đậm, đường kẻ</strong> hoặc gõ trực tiếp <strong>CSS Bảng In Vé Dò</strong> riêng cho từng khổ 4/A4, 6/A4, 1/A4.</p>
+                    <div class="ps-cards" data-ps-vip-tuner></div>
+                    <h2 class="ps-section">CSS Bảng In Vé Dò (Nâng cao)</h2>
+                    <p class="ps-help">Chọn nhanh mẫu CSS có sẵn hoặc tự gõ CSS riêng cho từng khổ giấy <strong>4/A4</strong>, <strong>6/A4</strong>, <strong>1/A4</strong>. Hỗ trợ cả <code>.bangkqxs</code> lẫn <code>.pt__n</code>, <code>.pt__val--db .pt__n</code>, <code>.pt__val--g8 .pt__n</code>, <code>.pt__hd</code>, <code>.pt__title</code>.</p>
+                    <div class="ps-cards" data-ps-custom-css></div>
+                    <h2 class="ps-section">Chọn nhanh Preset Font theo miền</h2>
                     <div class="ps-cards" data-ps-typography></div>
                 </div>
             </div>

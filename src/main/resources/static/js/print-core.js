@@ -19,7 +19,8 @@
   var STORE_CONFIG = 'xscd.print.config';   // cấu hình mới (JSON, có version)
   var STORE_AGENT = 'xscd.print.agent';     // dữ liệu cũ {name, phone}: chỉ đọc để chuyển sang cấu hình mới
   var MAX_LINE = 80;                        // tối đa ký tự mỗi dòng thông tin
-  var MAX_SHARE_LEN = 20000;                // giới hạn độ dài dữ liệu trong URL chia sẻ
+  var MAX_SHARE_LEN = 36000;                // giới hạn độ dài dữ liệu trong URL chia sẻ (đủ cho cả tinh chỉnh + CSS)
+  var MAX_CSS_LEN = 4000;                   // tối đa ký tự CSS tùy chỉnh cho mỗi khổ giấy (4/6/1)
 
   /* ---------- Danh mục cố định ---------- */
   /* Thứ tự hiển thị các miền trong giao diện cài đặt: Nam → Trung → Bắc (theo mục 5 của yêu cầu).
@@ -119,6 +120,99 @@
      LAYOUT_PRESETS (được kiểm tra bằng test). Nhờ vậy đổi font không đổi bố cục và ngược lại. Khi cả hai cùng có o.* thì bố cục thắng. */
   var TIMES = '"Times New Roman", Times, "Liberation Serif", "Noto Serif", serif';
   var ARIAL = 'Arial, "Liberation Sans", Helvetica, "Noto Sans", sans-serif';
+  var TAHOMA = 'Tahoma, "Segoe UI", Geneva, sans-serif';
+  var VERDANA = 'Verdana, Geneva, sans-serif';
+  var GEORGIA = 'Georgia, "Times New Roman", serif';
+  var COURIER = '"Courier New", Courier, monospace';
+  var FONT_FAMILIES = [
+    { id: '', name: 'Theo mẫu đã chọn', css: '' },
+    { id: 'arial', name: 'Arial (Rõ nét, hiện đại)', css: ARIAL },
+    { id: 'times', name: 'Times New Roman (Truyền thống)', css: TIMES },
+    { id: 'tahoma', name: 'Tahoma (Gọn đẹp khổ 6/A4)', css: TAHOMA },
+    { id: 'verdana', name: 'Verdana (Chữ rộng dễ đọc)', css: VERDANA },
+    { id: 'georgia', name: 'Georgia (Thanh lịch)', css: GEORGIA },
+    { id: 'courier', name: 'Courier New (Đều số thẳng cột)', css: COURIER }
+  ];
+  var FONT_MAP = {};
+  FONT_FAMILIES.forEach(function (f) { FONT_MAP[f.id] = f; });
+
+  /* Bộ mẫu CSS có sẵn cho dropdown "CSS Bảng In Vé Dò" (4/A4, 6/A4, 1/A4).
+     Hỗ trợ cả .bangkqxs (quen thuộc với đại lý) lẫn các class chi tiết .pt__n, .pt__val--db, .pt__val--g8, .pt__hd, .pt__title. */
+  var CSS_TEMPLATES = [
+    { id: '', name: '-- Chọn mẫu có sẵn ở đây --', css: '' },
+    { id: 'agency-arial', name: 'Đại lý chuẩn (Arial đậm, rõ số 3 đài)',
+      css: '.bangkqxs { font-family: Arial, Helvetica, sans-serif; }\n/* Dinh dang chu so cac giai cho ban in 3 dai tro lai */\n.pt__n { font-weight: 700; letter-spacing: 0.01em; }\n.pt__val--db .pt__n { font-weight: 900; }\n.pt__val--g8 .pt__n { font-weight: 900; }' },
+    { id: 'big-bold', name: 'Số siêu to đậm (dễ dò cho khách lớn tuổi)',
+      css: '.bangkqxs { font-family: Arial, Helvetica, sans-serif; }\n.pt__n { font-weight: 800; letter-spacing: 0.02em; }\n.pt__val--db .pt__n { font-weight: 900; }\n.pt__hd { font-weight: 800; text-transform: uppercase; }' },
+    { id: 'times-classic', name: 'Times New Roman truyền thống',
+      css: '.bangkqxs { font-family: "Times New Roman", Times, serif; }\n.pt__n { font-weight: 700; }\n.pt__title { letter-spacing: 0.02em; }' },
+    { id: 'ink-saver', name: 'Tiết kiệm mực in (nền trắng, kẻ mảnh)',
+      css: '.bangkqxs { --hd-bg: #fff; --hd-ink: #000; --alt-bg: #fff; --lab-bg: #fff; --lab-ink: #000; --bw: 0.12mm; --ow: 0.3mm; }\n.pt__n { font-weight: 600; }' },
+    { id: 'db-highlight', name: 'Nhấn mạnh Giải Đặc Biệt & Giải 8 (nền đen chữ trắng)',
+      css: '.bangkqxs { --db-bg: #111; --db-ink: #fff; --hd-bg: #111; --hd-ink: #fff; }\n.pt__val--g8 { background: #f0f0f0; }\n.pt__val--g8 .pt__n { font-weight: 900; }' },
+    { id: 'clear', name: '✕ Xóa sạch CSS mục này', css: '' }
+  ];
+
+  function sanitizeCss(raw) {
+    if (typeof raw !== 'string') return '';
+    return raw
+      .replace(/<\/style/gi, '')
+      .replace(/@import\b[^;]*;?/gi, '')
+      .replace(/expression\s*\(/gi, '')
+      .replace(/javascript\s*:/gi, '')
+      .slice(0, MAX_CSS_LEN);
+  }
+
+  /* Gắn tiền tố scope vào từng selector CSS để CSS đại lý chỉ ảnh hưởng đúng tờ vé đang in/preview, không phá giao diện web. */
+  function scopeCss(css, scopeSel) {
+    var clean = sanitizeCss(css).trim();
+    if (!clean) return '';
+    var noComments = clean.replace(/\/\*[\s\S]*?\*\//g, '');
+    return noComments.replace(/(^|[}\n])\s*([^{}@]+?)\s*\{/g, function (m, sep, sels) {
+      var scoped = sels.split(',').map(function (s) {
+        s = s.trim();
+        if (!s) return '';
+        if (s.indexOf(scopeSel) === 0) return s;
+        return scopeSel + ' ' + s;
+      }).filter(Boolean).join(', ');
+      return sep + scoped + ' {';
+    });
+  }
+
+  function cleanNum(v, lo, hi) {
+    if (v === '' || v == null) return null;
+    var n = Number(v);
+    if (!isFinite(n)) return null;
+    return Math.round(Math.max(lo, Math.min(hi, n)) * 100) / 100;
+  }
+
+  var WEIGHTS_N = ['', '400', '500', '600', '700', '800', '900'];
+  var WEIGHTS_DB = ['', '600', '700', '800', '900'];
+  var ALIGNS = ['', 'left', 'center', 'right'];
+  var ALT_BGS = ['', 'none', 'light', 'medium'];
+  var HEAD_BGS = ['', 'light', 'dark', 'none'];
+
+  function sanitizeCustomEntry(raw) {
+    var o = {};
+    if (!isObj(raw)) return o;
+    if (typeof raw.font === 'string' && has(FONT_MAP, raw.font) && raw.font) o.font = raw.font;
+    var ns = cleanNum(raw.numScale, 0.70, 1.35); if (ns != null) o.numScale = ns;
+    var ds = cleanNum(raw.dbScale, 0.90, 2.10); if (ds != null) o.dbScale = ds;
+    var gs = cleanNum(raw.g8Scale, 1.10, 2.60); if (gs != null) o.g8Scale = gs;
+    var ls = cleanNum(raw.labelScale, 0.40, 1.05); if (ls != null) o.labelScale = ls;
+    var hs = cleanNum(raw.headScale, 0.55, 1.35); if (hs != null) o.headScale = hs;
+    var hds = cleanNum(raw.hdScale, 0.55, 1.25); if (hds != null) o.hdScale = hds;
+    var fs = cleanNum(raw.footScale, 0.50, 1.20); if (fs != null) o.footScale = fs;
+    if (typeof raw.numWeight === 'string' && WEIGHTS_N.indexOf(raw.numWeight) > 0) o.numWeight = raw.numWeight;
+    if (typeof raw.dbWeight === 'string' && WEIGHTS_DB.indexOf(raw.dbWeight) > 0) o.dbWeight = raw.dbWeight;
+    var sp = cleanNum(raw.letterSpacing, -0.03, 0.10); if (sp != null) o.letterSpacing = sp;
+    if (typeof raw.align === 'string' && ALIGNS.indexOf(raw.align) > 0) o.align = raw.align;
+    var ob = cleanNum(raw.outerBorder, 0, 1.5); if (ob != null) o.outerBorder = ob;
+    var ib = cleanNum(raw.innerBorder, 0, 0.6); if (ib != null) o.innerBorder = ib;
+    if (typeof raw.altBg === 'string' && ALT_BGS.indexOf(raw.altBg) > 0) o.altBg = raw.altBg;
+    if (typeof raw.headBg === 'string' && HEAD_BGS.indexOf(raw.headBg) > 0) o.headBg = raw.headBg;
+    return o;
+  }
   var RIGHT = { '--just': 'flex-end', '--ta': 'right', '--padr': '2.4cqw' };   // canh phải số giải (chỉ áp cho Miền Nam / Miền Trung)
   function merge(a, b) { var o = {}, k; for (k in a) if (has(a, k)) o[k] = a[k]; for (k in b) if (has(b, k)) o[k] = b[k]; return o; }
 
@@ -199,13 +293,16 @@
     var agency = function () { return { line1: DEFAULT_AGENT.line1, line2: DEFAULT_AGENT.line2, line3: '', fmt1: '', fmt2: '', fmt3: '' }; };
     var layout = function () { return { fourA4: DEFAULT_LAYOUT, sixA4: DEFAULT_LAYOUT, oneA4: DEFAULT_LAYOUT }; };
     var typo = function () { return { fourA4: DEFAULT_TYPO, sixA4: DEFAULT_TYPO, oneA4: DEFAULT_TYPO }; };
+    var custom = function () { return { fourA4: {}, sixA4: {}, oneA4: {} }; };
     var north = layout(); north.reversePrizeOrder = false;   // chỉ Miền Bắc có tuỳ chọn đảo thứ tự giải
     return {
       version: CONFIG_VERSION,
       agencyInfo: { south: agency(), central: agency(), north: agency() },
       printLayouts: { south: layout(), central: layout(), north: north },
       typography: { south: typo(), central: typo(), north: typo() },
-      stationOrder: { south: {}, central: {}, north: {} }
+      stationOrder: { south: {}, central: {}, north: {} },
+      customStyle: { south: custom(), central: custom(), north: custom() },
+      customCss: { fourA4: '', sixA4: '', oneA4: '' }
     };
   }
   function cloneConfig(c) { return JSON.parse(JSON.stringify(c)); }
@@ -298,7 +395,18 @@
         }
         out.stationOrder[R.key][W.key] = names;
       });
+
+      var CS = isObj(raw.customStyle) && isObj(raw.customStyle[R.key]) ? raw.customStyle[R.key] : null;
+      if (CS) SIZES.forEach(function (S) {
+        if (has(CS, S.key)) out.customStyle[R.key][S.key] = sanitizeCustomEntry(CS[S.key]);
+      });
     });
+
+    if (isObj(raw.customCss)) {
+      SIZES.forEach(function (S) {
+        if (typeof raw.customCss[S.key] === 'string') out.customCss[S.key] = sanitizeCss(raw.customCss[S.key]);
+      });
+    }
     return { config: out, issues: issues };
   }
 
@@ -398,8 +506,10 @@
     var lines = (cfg.agencyInfo && cfg.agencyInfo[R.key]) || { line1: '', line2: '', line3: '' };
     var L = (cfg.printLayouts && cfg.printLayouts[R.key]) || {};
     var T = (cfg.typography && cfg.typography[R.key]) || {};
+    var C = (cfg.customStyle && cfg.customStyle[R.key] && cfg.customStyle[R.key][S.key]) || {};
+    var css = (cfg.customCss && typeof cfg.customCss[S.key] === 'string') ? cfg.customCss[S.key] : '';
     var layout = getLayoutPreset(L[S.key]), typography = getTypographyPreset(T[S.key]);
-    return { region: R, size: S, lines: lines, layout: layout, typography: typography, preset: layout, reverse: R.code === 'MB' && L.reversePrizeOrder === true };
+    return { region: R, size: S, lines: lines, layout: layout, typography: typography, preset: layout, custom: C, customCss: css, reverse: R.code === 'MB' && L.reversePrizeOrder === true };
   }
 
   function prepareData(d, config, regionCode) {
@@ -454,7 +564,7 @@
     var o = merge(TP.o || {}, LP.o || {});   // bố cục thắng khi cả hai cùng đặt một tuỳ chọn cấu trúc
     var lines = ctx.lines || { line1: '', line2: '', line3: '' };
     var two = !!(o.twoCol && d.region === 'MB' && !d.multi);
-    var t = el('div', 'pt' + (two ? ' pt--two' : ''));
+    var t = el('div', 'pt bangkqxs' + (two ? ' pt--two' : ''));
     t.setAttribute('data-region', d.region);
     var dateMode = o.dateRow === 'above' || o.dateRow === 'below';
     t.setAttribute('data-preset', LP.id);
@@ -464,11 +574,39 @@
     Object.keys(LP.vars || {}).forEach(function (k) { t.style.setProperty(k, LP.vars[k]); });   // bố cục (hai tập biến không trùng nhau)
     if (o.rightSC && d.region !== 'MB') Object.keys(RIGHT).forEach(function (k) { t.style.setProperty(k, RIGHT[k]); });   // canh phải giải: chỉ Miền Nam / Miền Trung
 
+    /* Tinh chỉnh VIP từ đại lý (đè lên biến CSS của preset nhưng giữ nguyên cơ chế tự co chống tràn) */
+    var C = ctx.custom || {};
+    if (C.font && FONT_MAP[C.font] && FONT_MAP[C.font].css) {
+      var ff = FONT_MAP[C.font].css;
+      ['--ff-n', '--ff-h', '--ff-l', '--ff-db', '--ff-g8'].forEach(function (v) { t.style.setProperty(v, ff); });
+    }
+    if (C.numScale != null) { t.style.removeProperty('--fs-n'); t.style.setProperty('--s-n', String(C.numScale)); }
+    if (C.dbScale != null) t.style.setProperty('--s-db', String(C.dbScale));
+    if (C.g8Scale != null) t.style.setProperty('--s-g8', String(C.g8Scale));
+    if (C.labelScale != null) t.style.setProperty('--s-l', String(C.labelScale));
+    if (C.hdScale != null) t.style.setProperty('--s-hd', String(C.hdScale));
+    if (C.footScale != null) t.style.setProperty('--s-foot', String(C.footScale));
+    if (C.numWeight) t.style.setProperty('--w-n', C.numWeight);
+    if (C.dbWeight) { t.style.setProperty('--w-db', C.dbWeight); t.style.setProperty('--w-g8', C.dbWeight); }
+    if (C.letterSpacing != null) t.style.setProperty('--n-ls', C.letterSpacing + 'em');
+    if (C.align === 'left') { t.style.setProperty('--just', 'flex-start'); t.style.setProperty('--ta', 'left'); t.style.setProperty('--padr', '0cqw'); }
+    else if (C.align === 'center') { t.style.setProperty('--just', 'center'); t.style.setProperty('--ta', 'center'); t.style.setProperty('--padr', '0cqw'); }
+    else if (C.align === 'right') { t.style.setProperty('--just', 'flex-end'); t.style.setProperty('--ta', 'right'); t.style.setProperty('--padr', '2.4cqw'); }
+    if (C.outerBorder != null) t.style.setProperty('--ow', C.outerBorder + 'mm');
+    if (C.innerBorder != null) { t.style.setProperty('--bw', C.innerBorder + 'mm'); t.style.setProperty('--hw', C.innerBorder + 'mm'); t.style.setProperty('--vw', C.innerBorder + 'mm'); }
+    if (C.altBg === 'none') t.style.setProperty('--alt-bg', '#ffffff');
+    else if (C.altBg === 'light') t.style.setProperty('--alt-bg', '#f7f7f7');
+    else if (C.altBg === 'medium') t.style.setProperty('--alt-bg', '#eaeaea');
+    if (C.headBg === 'none') { t.style.setProperty('--hd-bg', '#ffffff'); t.style.setProperty('--hd-ink', '#000000'); }
+    else if (C.headBg === 'light') { t.style.setProperty('--hd-bg', '#efefef'); t.style.setProperty('--hd-ink', '#000000'); }
+    else if (C.headBg === 'dark') { t.style.setProperty('--hd-bg', '#141414'); t.style.setProperty('--hd-ink', '#ffffff'); }
+
     var cols = d.stations.length;
     t.style.setProperty('--cols', cols);
     t.style.setProperty('--labw', (LABW[cols] || 10) + (o.labw || 0));
-    var HEADH = o.headh || 19;   // chiều cao đầu vé gốc (cqw); sẽ cao thêm nếu chữ phải xuống dòng
-    t.style.setProperty('--fs-date', (o.date || 7.2) + 'cqw');
+    var headScale = C.headScale != null ? C.headScale : 1;
+    var HEADH = (o.headh || 19) * headScale;   // chiều cao đầu vé gốc (cqw); co giãn theo C.headScale để không quá to
+    t.style.setProperty('--fs-date', ((o.date || 7.2) * headScale).toFixed(2) + 'cqw');
 
     /* Đầu vé: dòng 1 (tên đại lý) + dòng 2 (nội dung tuỳ chọn) bên trái, ngày bên phải.
        Mẫu Thứ – ngày (dateRow) và mẫu theo ảnh khách (headDate) KHÔNG có khối ngày bên phải: ngày nằm ở hàng thứ/ngày hoặc dòng thứ 3 căn giữa.
@@ -527,7 +665,7 @@
     if (ctx.reverse && d.region === 'MB') rows.reverse();      // đảo thật thứ tự hàng: G7 → ĐB
     var span = 3, dgdb = 1, dg8 = 1;
     /* Hàng giải 8 phải cao bằng đúng cỡ chữ của font đang chọn (--s-g8), nếu không số sẽ tràn ra khỏi ô (Chữ lớn, Số lớn 22 px). */
-    var sG8 = parseFloat(TP.vars && TP.vars['--s-g8']) || 1.5;
+    var sG8 = (C.g8Scale != null ? C.g8Scale : parseFloat(TP.vars && TP.vars['--s-g8'])) || 1.5;
     var g8Line = Math.max(1.35, sG8 * 1.08);
     var rowInfo = rows.map(function (r, ri) {
       var isDb = r.code === 'DB', isG8 = r.code === 'G8';
@@ -703,8 +841,12 @@
     sheet.style.setProperty('--pr', L.rows);
     for (var i = 0; i < perPage; i++) {
       var cell = el('div', 'print-sheet__cell');
-      cell.appendChild(buildTicket(data, { lines: S.lines, layout: S.layout, typography: S.typography, reverse: S.reverse, sourceLine: sourceLine() }));
+      cell.appendChild(buildTicket(data, { lines: S.lines, layout: S.layout, typography: S.typography, custom: S.custom, reverse: S.reverse, sourceLine: sourceLine() }));
       sheet.appendChild(cell);
+    }
+    if (S.customCss && S.customCss.trim()) {
+      var scoped = scopeCss(S.customCss, '.print-sheet[data-per="' + perPage + '"]');
+      if (scoped) sheet.appendChild(el('style', 'pt-custom-css', scoped));
     }
     return sheet;
   }
@@ -795,6 +937,7 @@
   return {
     CONFIG_VERSION: CONFIG_VERSION, STORE_CONFIG: STORE_CONFIG, STORE_AGENT: STORE_AGENT,
     REGIONS: REGIONS, SIZES: SIZES, WEEKDAYS: WEEKDAYS, LAYOUT_PRESETS: LAYOUT_PRESETS, TYPO_PRESETS: TYPO_PRESETS, DEFAULT_LAYOUT: DEFAULT_LAYOUT, DEFAULT_TYPO: DEFAULT_TYPO, LAYOUT_GRID: LAYOUT_GRID,
+    FONT_FAMILIES: FONT_FAMILIES, CSS_TEMPLATES: CSS_TEMPLATES, sanitizeCss: sanitizeCss, scopeCss: scopeCss,
     DEFAULT_SCHEDULE: DEFAULT_SCHEDULE, setSchedule: setSchedule, getSchedule: getSchedule,
     regionByCode: regionByCode, regionByKey: regionByKey, sizeByN: sizeByN, weekdayByKey: weekdayByKey, weekdayKeyOf: weekdayKeyOf,
     getLayoutPreset: getLayoutPreset, getTypographyPreset: getTypographyPreset,
