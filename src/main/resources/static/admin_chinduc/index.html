@@ -190,6 +190,10 @@
               <tbody id="tbl-urls"></tbody>
             </table>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.5rem;flex-wrap:wrap">
+            <span style="font-size:.82rem;font-weight:600;color:var(--ink-2)">Chi tiết IP lỗi 403/404 <span id="err-count" style="font-weight:500"></span></span>
+            <button type="button" class="pill" id="btn-load-all-errs" hidden>Xem thêm (Hiện hết)</button>
+          </div>
           <div class="table-wrap table-wrap--sm">
             <table class="tbl-errs">
               <thead><tr><th style="width:28%">IP lỗi</th><th style="width:44%">URL lỗi 403/404</th><th class="m-hide" style="width:14%">Status</th><th style="width:14%">Số lần</th></tr></thead>
@@ -207,7 +211,7 @@
       var HARDCODED_API_URL = "https://37lgg7u6utw4ehmqwix7r74qwa0apedk.lambda-url.ap-southeast-1.on.aws/";
       var DEFAULT_API_URL = HARDCODED_API_URL || localStorage.getItem("xscd.admin.api") || "";
       var TOKEN_KEY = "xscd.admin.token";
-      var state = { range: "24h", from: "", to: "", limit: "200", loading: false, accessRows: [], chart: null };
+      var state = { range: "24h", from: "", to: "", limit: "200", errLimit: "30", loading: false, accessRows: [], chart: null };
 
       var $ = function (id) { return document.getElementById(id); };
       function clearInputs() {
@@ -256,12 +260,17 @@
       function setLoading(on) {
         state.loading = on;
         $("dash-loading").hidden = !on;
-        document.querySelectorAll("#range-pills .pill, #btn-apply-range, #btn-refresh, #btn-load-all, #date-from, #date-to").forEach(function (el) {
+        document.querySelectorAll("#range-pills .pill, #btn-apply-range, #btn-refresh, #btn-load-all, #btn-load-all-errs, #date-from, #date-to").forEach(function (el) {
           el.disabled = on;
         });
         $("btn-refresh").textContent = on ? "Đang tải..." : "Làm mới";
-        if (!on) $("btn-load-all").textContent = "Xem thêm (Hiện hết)";
-        else if (!$("btn-load-all").hidden) $("btn-load-all").textContent = "Đang tải...";
+        if (!on) {
+          $("btn-load-all").textContent = "Xem thêm (Hiện hết)";
+          $("btn-load-all-errs").textContent = "Xem thêm (Hiện hết)";
+        } else {
+          if (!$("btn-load-all").hidden) $("btn-load-all").textContent = "Đang tải...";
+          if (!$("btn-load-all-errs").hidden) $("btn-load-all-errs").textContent = "Đang tải...";
+        }
       }
 
       async function loadData() {
@@ -270,7 +279,7 @@
         try {
           var qs = (state.from && state.to
             ? "from=" + encodeURIComponent(state.from) + "&to=" + encodeURIComponent(state.to)
-            : "range=" + encodeURIComponent(state.range)) + "&limit=" + encodeURIComponent(state.limit);
+            : "range=" + encodeURIComponent(state.range)) + "&limit=" + encodeURIComponent(state.limit) + "&errLimit=" + encodeURIComponent(state.errLimit);
           var res = await fetch(apiUrl() + "/?" + qs, {
             headers: { "Authorization": "Bearer " + token() }
           });
@@ -283,6 +292,8 @@
           state.accessRows = data.accessLogs || [];
           $("access-count").textContent = "(" + state.accessRows.length + " dòng)";
           $("btn-load-all").hidden = !data.hasMore;
+          $("err-count").textContent = "(" + (data.errors || []).length + " dòng)";
+          $("btn-load-all-errs").hidden = !data.hasMoreErrors;
           renderAccessTable();
           renderSimpleTables(data);
         } catch (err) {
@@ -448,6 +459,7 @@
         state.from = "";
         state.to = "";
         state.limit = "200";
+        state.errLimit = "30";
         state.range = btn.getAttribute("data-range");
         document.querySelectorAll("#range-pills .pill").forEach(function (p) { p.classList.toggle("is-on", p === btn); });
         $("btn-apply-range").classList.remove("is-on");
@@ -462,6 +474,7 @@
         state.from = f;
         state.to = t;
         state.limit = "200";
+        state.errLimit = "30";
         document.querySelectorAll("#range-pills .pill").forEach(function (p) { p.classList.remove("is-on"); });
         $("btn-apply-range").classList.add("is-on");
         loadData();
@@ -470,6 +483,12 @@
       $("btn-load-all").addEventListener("click", function () {
         if (state.loading) return;
         state.limit = "all";
+        loadData();
+      });
+
+      $("btn-load-all-errs").addEventListener("click", function () {
+        if (state.loading) return;
+        state.errLimit = "all";
         loadData();
       });
 
