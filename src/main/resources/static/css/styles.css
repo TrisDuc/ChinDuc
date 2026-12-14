@@ -953,6 +953,13 @@ tr.is-special th { color: var(--red-ink); font-weight: 800; }
 .pt[data-region="MB"] .pt__val--db .pt__n { flex-basis: 100%; }
 .pt[data-region="MB"] .pt__val--db .pt__nums { justify-content: center; }
 
+/* Thứ Bảy Miền Nam (4 đài): chỉ siết trần chống tràn theo bề rộng cột khi kéo chữ to/đậm/giãn cách, KHÔNG ảnh hưởng các ngày 2-3 đài */
+.pt[data-cols="4"] { --avail: calc(var(--colw) - .7cqw - var(--padr, 0cqw)); }
+.pt[data-cols="4"] .pt__hd:not(.pt__lab) { font-size: min(calc(var(--u) * var(--s-hd)), calc(var(--avail) / (var(--nm) * .62))); white-space: nowrap; }
+.pt[data-cols="4"] .pt__n { font-size: min(var(--fs-n), calc(var(--avail) / (var(--span) * 1.15 + 4 * var(--n-ls-n, 0)))); }
+.pt[data-cols="4"] .pt__val--db .pt__n { font-size: min(calc(var(--u) * var(--s-db)), calc(var(--avail) / (var(--dgdb) * .72 + .15 + 5 * var(--n-ls-n, 0)))); }
+.pt[data-cols="4"] .pt__val--g8 .pt__n { font-size: min(calc(var(--u) * var(--s-g8)), calc(var(--avail) / (var(--dg8) * .78))); }
+
 /* Dải loto (preset "Loto") */
 .pt__lt { font-family: var(--ff-n); font-weight: var(--w-n); line-height: 1; white-space: nowrap;
   font-size: min(calc(var(--u) * .8), calc(var(--avail) / (var(--lspan) * .55))); }
