@@ -79,6 +79,10 @@
     .b-err { background: #FEF2F2; color: var(--red); }
     .search { height: 34px; padding: 0 .7rem; border: 1px solid var(--line); border-radius: 8px; font-size: .85rem; min-width: 220px; }
     .err-msg { color: var(--red); font-size: .875rem; font-weight: 600; margin-top: .5rem; }
+    .loading-bar { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; margin-bottom: 1rem; background: var(--amber-bg); border: 1px solid rgba(180,83,9,.25); border-radius: 10px; color: var(--amber); font-size: .875rem; font-weight: 700; }
+    .spinner { width: 16px; height: 16px; border: 2.5px solid rgba(180,83,9,.25); border-top-color: var(--amber); border-radius: 50%; animation: spin .7s linear infinite; flex: none; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    button:disabled, input:disabled { opacity: .58; cursor: not-allowed; }
     [hidden] { display: none !important; }
   </style>
 </head>
@@ -135,6 +139,11 @@
         </div>
       </div>
 
+      <div id="dash-loading" class="loading-bar" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span>Đang tải dữ liệu thống kê từ CloudWatch...</span>
+      </div>
+
       <div class="kpis">
         <div class="kpi"><div class="kpi__lbl">Tổng Requests</div><div class="kpi__val" id="kpi-req">—</div></div>
         <div class="kpi"><div class="kpi__lbl">Dung lượng truyền</div><div class="kpi__val" id="kpi-bytes">—</div></div>
@@ -149,8 +158,11 @@
 
       <div class="panel">
         <div class="panel__head">
-          <h2 class="panel__title">Nhật ký truy cập gần nhất (Trang HTML)</h2>
-          <input id="log-filter" class="search" type="search" placeholder="Lọc theo IP, URL, Status..."/>
+          <h2 class="panel__title">Nhật ký truy cập gần nhất (Trang HTML) <span id="access-count" style="font-weight:500;font-size:.82rem;color:var(--ink-2)"></span></h2>
+          <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+            <button type="button" class="pill" id="btn-load-all" hidden>Xem thêm (Hiện hết)</button>
+            <input id="log-filter" class="search" type="search" placeholder="Lọc theo IP, URL, Status..."/>
+          </div>
         </div>
         <div class="table-wrap">
           <table class="tbl-access">
@@ -178,6 +190,10 @@
               <tbody id="tbl-urls"></tbody>
             </table>
           </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.5rem;flex-wrap:wrap">
+            <span style="font-size:.82rem;font-weight:600;color:var(--ink-2)">Chi tiết IP lỗi 403/404 <span id="err-count" style="font-weight:500"></span></span>
+            <button type="button" class="pill" id="btn-load-all-errs" hidden>Xem thêm (Hiện hết)</button>
+          </div>
           <div class="table-wrap table-wrap--sm">
             <table class="tbl-errs">
               <thead><tr><th style="width:28%">IP lỗi</th><th style="width:44%">URL lỗi 403/404</th><th class="m-hide" style="width:14%">Status</th><th style="width:14%">Số lần</th></tr></thead>
@@ -195,7 +211,7 @@
       var HARDCODED_API_URL = "https://37lgg7u6utw4ehmqwix7r74qwa0apedk.lambda-url.ap-southeast-1.on.aws/";
       var DEFAULT_API_URL = HARDCODED_API_URL || localStorage.getItem("xscd.admin.api") || "";
       var TOKEN_KEY = "xscd.admin.token";
-      var state = { range: "24h", from: "", to: "", accessRows: [], chart: null };
+      var state = { range: "24h", from: "", to: "", limit: "200", errLimit: "30", loading: false, accessRows: [], chart: null };
 
       var $ = function (id) { return document.getElementById(id); };
       function clearInputs() {
@@ -241,22 +257,50 @@
         return Math.round(b) + " B";
       }
 
-      async function loadData() {
-        var qs = state.from && state.to
-          ? "from=" + encodeURIComponent(state.from) + "&to=" + encodeURIComponent(state.to)
-          : "range=" + encodeURIComponent(state.range);
-        var res = await fetch(apiUrl() + "/?" + qs, {
-          headers: { "Authorization": "Bearer " + token() }
+      function setLoading(on) {
+        state.loading = on;
+        $("dash-loading").hidden = !on;
+        document.querySelectorAll("#range-pills .pill, #btn-apply-range, #btn-refresh, #btn-load-all, #btn-load-all-errs, #date-from, #date-to").forEach(function (el) {
+          el.disabled = on;
         });
-        if (res.status === 401) { logout(); return; }
-        var data = await res.json();
-        if (!res.ok) { alert(data.error || "Không tải được dữ liệu"); return; }
-        $("updated-at").textContent = "Cập nhật: " + fmtVnTime(data.generatedAt);
-        renderKpis(data);
-        renderChart(data.metrics || {});
-        state.accessRows = data.accessLogs || [];
-        renderAccessTable();
-        renderSimpleTables(data);
+        $("btn-refresh").textContent = on ? "Đang tải..." : "Làm mới";
+        if (!on) {
+          $("btn-load-all").textContent = "Xem thêm (Hiện hết)";
+          $("btn-load-all-errs").textContent = "Xem thêm (Hiện hết)";
+        } else {
+          if (!$("btn-load-all").hidden) $("btn-load-all").textContent = "Đang tải...";
+          if (!$("btn-load-all-errs").hidden) $("btn-load-all-errs").textContent = "Đang tải...";
+        }
+      }
+
+      async function loadData() {
+        if (state.loading) return;
+        setLoading(true);
+        try {
+          var qs = (state.from && state.to
+            ? "from=" + encodeURIComponent(state.from) + "&to=" + encodeURIComponent(state.to)
+            : "range=" + encodeURIComponent(state.range)) + "&limit=" + encodeURIComponent(state.limit) + "&errLimit=" + encodeURIComponent(state.errLimit);
+          var res = await fetch(apiUrl() + "/?" + qs, {
+            headers: { "Authorization": "Bearer " + token() }
+          });
+          if (res.status === 401) { logout(); return; }
+          var data = await res.json();
+          if (!res.ok) { alert(data.error || "Không tải được dữ liệu"); return; }
+          $("updated-at").textContent = "Cập nhật: " + fmtVnTime(data.generatedAt);
+          renderKpis(data);
+          renderChart(data.metrics || {});
+          state.accessRows = data.accessLogs || [];
+          $("access-count").textContent = "(" + state.accessRows.length + " dòng)";
+          $("btn-load-all").hidden = !data.hasMore;
+          $("err-count").textContent = "(" + (data.errors || []).length + " dòng)";
+          $("btn-load-all-errs").hidden = !data.hasMoreErrors;
+          renderAccessTable();
+          renderSimpleTables(data);
+        } catch (err) {
+          alert("Lỗi kết nối: " + (err.message || "Không thể tải dữ liệu"));
+        } finally {
+          setLoading(false);
+        }
       }
 
       function renderKpis(data) {
@@ -316,8 +360,9 @@
       function renderSimpleTables(data) {
         $("tbl-ips").innerHTML = (data.topIps || []).map(function (r) {
           var req = Number(r.requests || 0);
-          var badge = req >= 200 ? "<span class='badge b-warn'>Nghi Bot</span>" : "<span class='badge b-ok'>Bình thường</span>";
-          return "<tr><td title='" + esc(r.ip) + "'>" + esc(r.ip) + "</td><td>" + req + "</td><td>" + (r.pages || 0) + "</td><td class='m-hide'>" + badge + "</td></tr>";
+          var pgs = Number(r.pages || 0);
+          var badge = (req >= 50 || pgs >= 30) ? "<span class='badge b-warn'>Nghi Bot</span>" : "<span class='badge b-ok'>Bình thường</span>";
+          return "<tr><td class='m-keep' title='" + esc(r.ip) + "'>" + esc(r.ip) + "</td><td>" + req + "</td><td>" + pgs + "</td><td class='m-hide'>" + badge + "</td></tr>";
         }).join("");
         $("tbl-urls").innerHTML = (data.topUrls || []).map(function (r) {
           return "<tr><td title='" + esc(r.url) + "'>" + esc(r.url) + "</td><td>" + r.views + "</td></tr>";
@@ -381,7 +426,11 @@
 
       $("login-form").addEventListener("submit", async function (e) {
         e.preventDefault();
+        var submitBtn = $("login-form").querySelector("button[type='submit']");
+        if (submitBtn.disabled) return;
         $("login-err").hidden = true;
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Đang đăng nhập...";
         try {
           localStorage.setItem("xscd.admin.api", apiUrl());
           var res = await fetch(apiUrl() + "/", {
@@ -397,14 +446,20 @@
         } catch (err) {
           $("login-err").textContent = err.message;
           $("login-err").hidden = false;
+        } finally {
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Đăng nhập";
         }
       });
 
       $("range-pills").addEventListener("click", function (e) {
+        if (state.loading) return;
         var btn = e.target.closest("[data-range]");
         if (!btn) return;
         state.from = "";
         state.to = "";
+        state.limit = "200";
+        state.errLimit = "30";
         state.range = btn.getAttribute("data-range");
         document.querySelectorAll("#range-pills .pill").forEach(function (p) { p.classList.toggle("is-on", p === btn); });
         $("btn-apply-range").classList.remove("is-on");
@@ -412,13 +467,28 @@
       });
 
       $("btn-apply-range").addEventListener("click", function () {
+        if (state.loading) return;
         var f = $("date-from").value, t = $("date-to").value;
         if (!f || !t) { alert("Vui lòng chọn đủ Từ ngày và Đến ngày."); return; }
         if (t < f) { alert("Ngày kết thúc phải sau hoặc bằng ngày bắt đầu."); return; }
         state.from = f;
         state.to = t;
+        state.limit = "200";
+        state.errLimit = "30";
         document.querySelectorAll("#range-pills .pill").forEach(function (p) { p.classList.remove("is-on"); });
         $("btn-apply-range").classList.add("is-on");
+        loadData();
+      });
+
+      $("btn-load-all").addEventListener("click", function () {
+        if (state.loading) return;
+        state.limit = "all";
+        loadData();
+      });
+
+      $("btn-load-all-errs").addEventListener("click", function () {
+        if (state.loading) return;
+        state.errLimit = "all";
         loadData();
       });
 

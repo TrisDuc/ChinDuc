@@ -221,7 +221,7 @@
     { key: 'numScale',   label: 'Cỡ chữ Số giải thường (G7–G1)',min: 0.70, max: 1.35, step: 0.02, def: 1.00, fmt: function (v) { return Math.round(v * 100) + '%'; } },
     { key: 'dbScale',    label: 'Cỡ chữ Giải Đặc Biệt',         min: 0.90, max: 2.10, step: 0.05, def: 1.35, fmt: function (v) { return Math.round(v * 100) + '%'; } },
     { key: 'g8Scale',    label: 'Cỡ chữ Giải Tám',              min: 1.10, max: 2.60, step: 0.05, def: 1.50, fmt: function (v) { return Math.round(v * 100) + '%'; } },
-    { key: 'labelScale', label: 'Cỡ chữ Nhãn giải (100N, ĐB)',  min: 0.40, max: 1.05, step: 0.05, def: 0.80, fmt: function (v) { return Math.round(v * 100) + '%'; } },
+    { key: 'labelScale', label: 'Cỡ chữ Nhãn giải (Tám, 100N, ĐB)',  min: 0.40, max: 1.05, step: 0.05, def: 0.80, fmt: function (v) { return Math.round(v * 100) + '%'; } },
     { key: 'footScale',  label: 'Cỡ chữ Chân vé',               min: 0.50, max: 1.20, step: 0.05, def: 0.72, fmt: function (v) { return Math.round(v * 100) + '%'; } },
     { key: 'letterSpacing', label: 'Giãn cách giữa các chữ số', min: -0.03, max: 0.10, step: 0.01, def: 0.00, fmt: function (v) { return (v > 0 ? '+' : '') + v.toFixed(2) + 'em'; } },
     { key: 'outerBorder', label: 'Độ dày khung viền ngoài',     min: 0.00, max: 1.50, step: 0.10, def: 0.30, fmt: function (v) { return v.toFixed(1) + ' mm'; } },
@@ -245,6 +245,9 @@
     ] },
     { key: 'headBg', label: 'Nền tiêu đề tên đài', options: [
       { v: '', t: 'Theo mẫu' }, { v: 'none', t: 'Nền trắng chữ đen' }, { v: 'light', t: 'Nền xám nhạt' }, { v: 'dark', t: 'Nền đen chữ trắng' }
+    ] },
+    { key: 'labelStyle', label: 'Kiểu nhãn giải', options: [
+      { v: '', t: 'Mặc định' }, { v: 'name', t: 'Tên giải (Tám, Bảy… ĐB)' }, { v: 'money', t: 'Tiền thưởng (100N, 200N… 2Tỷ)' }
     ] }
   ];
 

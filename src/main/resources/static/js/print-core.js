@@ -191,6 +191,7 @@
   var ALIGNS = ['', 'left', 'center', 'right'];
   var ALT_BGS = ['', 'none', 'light', 'medium'];
   var HEAD_BGS = ['', 'light', 'dark', 'none'];
+  var LABEL_STYLES = ['', 'name', 'money'];
 
   function sanitizeCustomEntry(raw) {
     var o = {};
@@ -211,6 +212,7 @@
     var ib = cleanNum(raw.innerBorder, 0, 0.6); if (ib != null) o.innerBorder = ib;
     if (typeof raw.altBg === 'string' && ALT_BGS.indexOf(raw.altBg) > 0) o.altBg = raw.altBg;
     if (typeof raw.headBg === 'string' && HEAD_BGS.indexOf(raw.headBg) > 0) o.headBg = raw.headBg;
+    if (typeof raw.labelStyle === 'string' && LABEL_STYLES.indexOf(raw.labelStyle) > 0) o.labelStyle = raw.labelStyle;
     return o;
   }
   var RIGHT = { '--just': 'flex-end', '--ta': 'right', '--padr': '2.4cqw' };   // canh phải số giải (chỉ áp cho Miền Nam / Miền Trung)
@@ -588,7 +590,7 @@
     if (C.footScale != null) t.style.setProperty('--s-foot', String(C.footScale));
     if (C.numWeight) t.style.setProperty('--w-n', C.numWeight);
     if (C.dbWeight) { t.style.setProperty('--w-db', C.dbWeight); t.style.setProperty('--w-g8', C.dbWeight); }
-    if (C.letterSpacing != null) t.style.setProperty('--n-ls', C.letterSpacing + 'em');
+    if (C.letterSpacing != null) { t.style.setProperty('--n-ls', C.letterSpacing + 'em'); t.style.setProperty('--n-ls-n', String(Math.max(0, C.letterSpacing))); }
     if (C.align === 'left') { t.style.setProperty('--just', 'flex-start'); t.style.setProperty('--ta', 'left'); t.style.setProperty('--padr', '0cqw'); }
     else if (C.align === 'center') { t.style.setProperty('--just', 'center'); t.style.setProperty('--ta', 'center'); t.style.setProperty('--padr', '0cqw'); }
     else if (C.align === 'right') { t.style.setProperty('--just', 'flex-end'); t.style.setProperty('--ta', 'right'); t.style.setProperty('--padr', '2.4cqw'); }
@@ -602,6 +604,7 @@
     else if (C.headBg === 'dark') { t.style.setProperty('--hd-bg', '#141414'); t.style.setProperty('--hd-ink', '#ffffff'); }
 
     var cols = d.stations.length;
+    t.setAttribute('data-cols', String(cols));
     t.style.setProperty('--cols', cols);
     t.style.setProperty('--labw', (LABW[cols] || 10) + (o.labw || 0));
     var headScale = C.headScale != null ? C.headScale : 1;
@@ -664,7 +667,9 @@
     var rows = d.rows.slice();
     if (ctx.reverse && d.region === 'MB') rows.reverse();      // đảo thật thứ tự hàng: G7 → ĐB
     var span = 3, dgdb = 1, dg8 = 1;
-    /* Hàng giải 8 phải cao bằng đúng cỡ chữ của font đang chọn (--s-g8), nếu không số sẽ tràn ra khỏi ô (Chữ lớn, Số lớn 22 px). */
+    /* Hàng giải 8 và giải Đặc Biệt cao tỷ lệ theo cỡ chữ đang chọn (--s-g8 / --s-db) để khi kéo to lên các hàng khác tự co đều, không bị tràn ô. */
+    var sDb = (C.dbScale != null ? C.dbScale : parseFloat(TP.vars && TP.vars['--s-db'])) || 1.35;
+    var dbLine = Math.max(1.35, sDb * 1.08);
     var sG8 = (C.g8Scale != null ? C.g8Scale : parseFloat(TP.vars && TP.vars['--s-g8'])) || 1.5;
     var g8Line = Math.max(1.35, sG8 * 1.08);
     var rowInfo = rows.map(function (r, ri) {
@@ -673,7 +678,7 @@
       var len = r.cells.reduce(function (m, c) { return Math.max(m, maxLen(c)); }, 0);
       var per = (isDb || isG8) ? 1 : (two ? perLineTwo(len, cnt) : perLine(d.region, cnt));
       var w;
-      if (isDb) { w = cnt <= 1 ? (o.dbw || 1.6) : cnt * 1.3 + .3; dgdb = Math.max(dgdb, len); }
+      if (isDb) { w = cnt <= 1 ? (o.dbw ? Math.max(o.dbw, dbLine) : dbLine) : cnt * dbLine + .2; dgdb = Math.max(dgdb, len); }
       else if (isG8) { w = cnt <= 1 ? (o.g8w || g8Line) : cnt * g8Line + .15; dg8 = Math.max(dg8, len); }
       else {
         w = Math.max(1, Math.ceil(cnt / per)) + (o.pad == null ? .04 : o.pad);
@@ -686,9 +691,10 @@
     function makeRow(info, lastCol) {   // trả về mảng ô: nhãn + ô số của từng đài
       var r = info.r, alt = info.ri % 2 === 1 ? ' is-alt' : '', tier = info.tierEnd ? ' is-tier' : '';
       var big = info.isDb ? ' pt__val--db' : (info.isG8 ? ' pt__val--g8' : '');
+      var useNames = C.labelStyle === 'name';
       var cells = [];
       var lab = el('div', 'pt__c pt__lab' + alt + tier);
-      lab.appendChild(el('span', 'pt__lab-t', o.labelNames ? (LABEL_NAME[r.code] || r.code) : prizeLabel(r.code)));
+      lab.appendChild(el('span', 'pt__lab-t', useNames ? (LABEL_NAME[r.code] || r.code) : prizeLabel(r.code)));
       if (d.multi && r.code === 'G4') {    // chữ dọc "Đổi số trúng tận nơi" + số điện thoại (nếu có trong thông tin đại lý)
         lab.classList.add('pt__lab--tall');
         var v = el('div', 'pt__vert');
