@@ -11,7 +11,7 @@
   chỉ phát huy tác dụng khi phục vụ qua HTTP(S) thật (xem server đã cấu hình hay chưa).
 -->
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head>
+<head th:with="noAds=true">
     <th:block th:replace="~{fragments/layout :: htmlHead(
         'Không tìm thấy trang – Xổ Số Chín Đức',
         'Trang bạn tìm không tồn tại, có thể do ngày này chưa có kết quả được cập nhật.'

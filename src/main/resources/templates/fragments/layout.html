@@ -43,7 +43,7 @@
     <!--/* print-core.js phải đứng TRƯỚC print.js và print-settings.js (cùng defer nên chạy đúng thứ tự khai báo) */-->
     <th:block th:replace="~{fragments/layout :: asset('js/print-core.js')}"></th:block>
     <th:block th:replace="~{fragments/layout :: asset('js/print.js')}"></th:block>
-    <script async="async" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7514951620485557" crossorigin="anonymous"></script>
+    <script th:if="${noAds != true and demo != true}" async="async" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-7514951620485557" crossorigin="anonymous"></script>
 </th:block>
 
 <!--/* ============ ASSET (CSS/JS nội bộ) — NƠI DUY NHẤT QUẢN LÝ PHIÊN BẢN ============
