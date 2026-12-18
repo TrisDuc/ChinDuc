@@ -89,6 +89,14 @@ Resources:
             Status: Enabled
             Prefix: _state/
             ExpirationInDays: 30
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [PUT, GET, HEAD]
+            AllowedOrigins:
+              - https://vesochinduc.com
+              - https://d176j7zoydaa00.cloudfront.net
+            MaxAge: 3600
 
   SiteOriginAccessControl:
     Type: AWS::CloudFront::OriginAccessControl
@@ -261,6 +269,7 @@ Resources:
           ADMIN_PASSWORD: !Ref AdminPassword
           LOG_GROUP_NAME: xosochinduc-cloudwatch
           CF_DISTRIBUTION_ID: !Ref SiteDistribution
+          NEWS_API_URL: !GetAtt NewsFunctionUrl.FunctionUrl
       Policies:
         - Statement:
             - Sid: ReadCloudWatchAnalytics
@@ -269,6 +278,75 @@ Resources:
                 - logs:StartQuery
                 - logs:GetQueryResults
                 - cloudwatch:GetMetricData
+              Resource: '*'
+
+  # ---------------------------------------------------------------- DynamoDB Tin Tuc (PAY_PER_REQUEST: 0d khi khong dung)
+  NewsTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      TableName: !Sub '${AWS::StackName}-news'
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: slug
+          AttributeType: S
+      KeySchema:
+        - AttributeName: slug
+          KeyType: HASH
+
+  # ---------------------------------------------------------------- Lambda Quan ly Tin tuc & Like/Dislike
+  NewsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-news'
+      Description: API CRUD bai viet tin tuc (Admin), upload anh S3, render HTML tinh va Like/Dislike
+      CodeUri: target/xosochinduc-lambda.zip
+      Handler: com.xoso.chinduc.xosochinduc.news.NewsApiHandler::handleRequest
+      Runtime: java21
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 30
+      FunctionUrlConfig:
+        AuthType: NONE
+        Cors:
+          AllowOrigins:
+            - https://vesochinduc.com
+            - https://d176j7zoydaa00.cloudfront.net
+          AllowMethods: [GET, POST, PUT, DELETE]
+          AllowHeaders: [Content-Type, Authorization]
+      Environment:
+        Variables:
+          ADMIN_PASSWORD: !Ref AdminPassword
+          NEWS_TABLE_NAME: !Ref NewsTable
+          SITE_BUCKET: !Ref SiteBucket
+          CF_DISTRIBUTION_ID: !Ref SiteDistribution
+          SITE_BASE_URL: 'https://vesochinduc.com'
+      Policies:
+        - Statement:
+            - Sid: NewsDynamoDbCrud
+              Effect: Allow
+              Action:
+                - dynamodb:GetItem
+                - dynamodb:PutItem
+                - dynamodb:UpdateItem
+                - dynamodb:DeleteItem
+                - dynamodb:Scan
+              Resource: !GetAtt NewsTable.Arn
+            - Sid: NewsSiteS3Access
+              Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+                - s3:DeleteObject
+              Resource: !Sub '${SiteBucket.Arn}/*'
+            - Sid: NewsSiteS3List
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+            - Sid: NewsCloudFrontInvalidate
+              Effect: Allow
+              Action: cloudfront:CreateInvalidation
               Resource: '*'
 
   # ---------------------------------------------------------------- Lambda Backfill Lich Su (00:00 - 06:00, moi 10 phut)
@@ -330,3 +408,6 @@ Outputs:
   AdminApiUrl:
     Description: Lambda Function URL cho trang /admin_chinduc/
     Value: !GetAtt AdminAnalyticsFunctionUrl.FunctionUrl
+  NewsApiUrl:
+    Description: Lambda Function URL cho API Tin tuc & Like/Dislike
+    Value: !GetAtt NewsFunctionUrl.FunctionUrl

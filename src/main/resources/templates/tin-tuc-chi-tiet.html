@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead(${pageMeta.title}, ${pageMeta.description})}"></th:block>
+    <th:block th:replace="~{fragments/layout :: asset('js/news.js')}"></th:block>
+</head>
+<body class="page-news">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('NEWS')}"></header>
+
+<main id="main" class="container page">
+    <article class="panel news-article"
+             th:attr="data-news-slug=${article.slug},data-news-api=${newsApiUrl}">
+        <nav class="news-crumb" aria-label="Đường dẫn">
+            <a th:href="(${basePath} ?: '') + 'index.html'">Trang chủ</a>
+            <span aria-hidden="true">/</span>
+            <a th:href="(${basePath} ?: '') + 'tin-tuc/index.html'">Tin tức</a>
+        </nav>
+
+        <header class="news-article__header">
+            <h1 class="news-article__title" th:text="${article.title}">Tiêu đề bài viết</h1>
+            <div class="news-article__meta">
+                <span>Đăng lúc: <time th:text="${article.createdAtDisplay}">17/12/2026 09:00</time></span>
+                <span th:if="${article.updatedAtDisplay != article.createdAtDisplay}">Cập nhật: <time th:text="${article.updatedAtDisplay}"></time></span>
+            </div>
+        </header>
+
+        <figure class="news-article__cover" th:if="${article.coverUrl != null and !#strings.isEmpty(article.coverUrl)}">
+            <img th:src="${article.coverUrl}" th:alt="${article.title}"/>
+        </figure>
+
+        <div class="news-content" th:utext="${article.contentHtml}">
+            <p>Nội dung bài viết...</p>
+        </div>
+
+        <section class="news-reactions" aria-label="Đánh giá bài viết">
+            <span class="news-reactions__label">Bài viết này có hữu ích không?</span>
+            <div class="news-reactions__btns">
+                <button type="button" class="news-react-btn" data-react="like" aria-pressed="false">
+                    <span aria-hidden="true">&#128077;</span>
+                    <span>Thích</span>
+                    <strong data-count="like" th:text="${article.likes}">0</strong>
+                </button>
+                <button type="button" class="news-react-btn" data-react="dislike" aria-pressed="false">
+                    <span aria-hidden="true">&#128078;</span>
+                    <span>Không thích</span>
+                    <strong data-count="dislike" th:text="${article.dislikes}">0</strong>
+                </button>
+            </div>
+        </section>
+    </article>
+
+    <section class="panel news-related" th:unless="${#lists.isEmpty(relatedArticles)}" aria-labelledby="related-heading">
+        <h2 class="panel__title" id="related-heading">Tin tức khác</h2>
+        <div class="news-related__list">
+            <a class="news-related__item" th:each="rel : ${relatedArticles}"
+               th:href="(${basePath} ?: '') + 'tin-tuc/' + ${rel.slug} + '/index.html'">
+                <span class="news-related__title" th:text="${rel.title}">Tiêu đề</span>
+                <time class="news-related__date" th:text="${rel.createdAtDisplay}">17/12/2026</time>
+            </a>
+        </div>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

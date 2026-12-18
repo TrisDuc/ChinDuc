@@ -4,8 +4,9 @@
   <meta charset="UTF-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="robots" content="noindex, nofollow"/>
-  <title>Quản trị Thống kê Truy cập – Xổ Số Chín Đức</title>
+  <title>Quản trị – Xổ Số Chín Đức</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tinymce@7/tinymce.min.js" referrerpolicy="origin"></script>
   <style>
     :root {
       --red: #C8191F; --red-dark: #9B1217; --bg: #F6F4F2; --card: #FFFFFF;
@@ -82,14 +83,45 @@
     .loading-bar { display: flex; align-items: center; gap: .6rem; padding: .7rem 1rem; margin-bottom: 1rem; background: var(--amber-bg); border: 1px solid rgba(180,83,9,.25); border-radius: 10px; color: var(--amber); font-size: .875rem; font-weight: 700; }
     .spinner { width: 16px; height: 16px; border: 2.5px solid rgba(180,83,9,.25); border-top-color: var(--amber); border-radius: 50%; animation: spin .7s linear infinite; flex: none; }
     @keyframes spin { to { transform: rotate(360deg); } }
-    button:disabled, input:disabled { opacity: .58; cursor: not-allowed; }
+    button:disabled, input:disabled, textarea:disabled { opacity: .58; cursor: not-allowed; }
     [hidden] { display: none !important; }
+    .top-nav { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+    .btn-ghost.is-on { background: #fff; color: var(--red-dark); border-color: #fff; }
+    .btn-sm { height: 32px; padding: 0 .65rem; font-size: .8rem; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; cursor: pointer; }
+    .btn-sm:hover:not(:disabled) { border-color: var(--red); color: var(--red); background: #FEF2F2; }
+    .btn-sm--danger { border-color: rgba(200,25,31,.35); color: var(--red); }
+    .btn-sm--danger:hover:not(:disabled) { background: var(--red); color: #fff; border-color: var(--red); }
+    .btn-secondary { height: 40px; padding: 0 1rem; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-weight: 700; cursor: pointer; }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+    .field textarea { padding: .6rem .8rem; border: 1.5px solid var(--line); border-radius: 8px; font: inherit; font-size: .95rem; resize: vertical; }
+    .news-form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .85rem; }
+    @media (min-width: 820px) { .news-form-grid { grid-template-columns: 1.35fr 1fr; } }
+    .cover-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+    .cover-row input[type="text"] { flex: 1 1 220px; }
+    .cover-preview { margin-top: .5rem; max-height: 160px; border-radius: 8px; border: 1px solid var(--line); display: block; object-fit: cover; }
+    .news-actions { display: flex; gap: .35rem; flex-wrap: wrap; }
+    .preview-shell { max-width: 860px; margin: 0 auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 1.5rem; }
+    .preview-shell__title { margin: 0 0 .45rem; font-size: 1.75rem; font-weight: 800; line-height: 1.25; }
+    .preview-shell__meta { font-size: .85rem; color: var(--ink-2); margin-bottom: 1rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+    .preview-shell__cover { width: 100%; max-height: 420px; object-fit: cover; border-radius: 10px; margin-bottom: 1.1rem; }
+    .preview-shell__body { font-size: 1.02rem; line-height: 1.75; word-break: break-word; }
+    .preview-shell__body img { max-width: 100%; height: auto; border-radius: 8px; }
+    .preview-shell__body table { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+    .preview-shell__body th, .preview-shell__body td { border: 1px solid var(--line); padding: .5rem; }
+    .modal-backdrop { position: fixed; inset: 0; z-index: 100; background: rgba(22,20,19,.55); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-card { width: 100%; max-width: 460px; background: var(--card); border-radius: 14px; padding: 1.35rem; box-shadow: 0 20px 50px rgba(0,0,0,.25); border: 1px solid var(--line); }
+    .modal-card h3 { margin: 0 0 .5rem; font-size: 1.1rem; color: var(--red); }
+    .modal-card p { margin: 0 0 .85rem; font-size: .9rem; line-height: 1.55; color: var(--ink-2); }
+    .modal-target { padding: .6rem .8rem; background: #FEF2F2; border: 1px solid rgba(200,25,31,.25); border-radius: 8px; font-size: .85rem; margin-bottom: .9rem; word-break: break-word; }
+    .modal-foot { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <h1>Xổ Số Chín Đức — Thống Kê Truy Cập</h1>
-    <div id="top-actions" hidden>
+    <h1>Xổ Số Chín Đức — Quản Trị Hệ Thống</h1>
+    <div id="top-actions" class="top-nav" hidden>
+      <button type="button" class="btn btn-ghost is-on" id="tab-analytics">Thống kê truy cập</button>
+      <button type="button" class="btn btn-ghost" id="tab-news">Quản lý Tin tức</button>
       <button type="button" class="btn btn-ghost" id="btn-logout">Đăng xuất</button>
     </div>
   </header>
@@ -203,6 +235,119 @@
         </div>
       </div>
     </section>
+
+    <!-- News Management View (4 giao diện: Danh sách, Thêm mới, Chỉnh sửa, Xem + Xóa kiểu AWS) -->
+    <section id="news-view" hidden>
+      <div id="news-loading" class="loading-bar" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="news-loading-text">Đang xử lý dữ liệu tin tức...</span>
+      </div>
+
+      <!-- 1. Danh sách bài viết đã đăng -->
+      <div id="news-list-view" class="panel">
+        <div class="panel__head">
+          <h2 class="panel__title">Danh sách bài viết đã đăng <span id="news-total" style="font-weight:500;font-size:.82rem;color:var(--ink-2)"></span></h2>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <button type="button" class="btn-secondary" id="btn-news-refresh">Làm mới</button>
+            <button type="button" class="btn" id="btn-news-create">+ Thêm bài viết mới</button>
+          </div>
+        </div>
+        <div class="table-wrap" style="max-height:540px">
+          <table>
+            <thead>
+              <tr>
+                <th style="width:36%">Tiêu đề</th>
+                <th style="width:22%" class="m-hide">Đường dẫn (Slug)</th>
+                <th style="width:15%">Ngày đăng</th>
+                <th style="width:10%" class="m-hide">Like / Dislike</th>
+                <th style="width:17%">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody id="tbl-news"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2 & 3. Thêm bài viết mới / Chỉnh sửa bài viết (Trình soạn thảo kiểu Word) -->
+      <div id="news-editor-view" class="panel" hidden>
+        <div class="panel__head">
+          <h2 class="panel__title" id="news-editor-heading">Thêm bài viết mới</h2>
+          <button type="button" class="btn-secondary" id="btn-news-back-edit">← Quay lại danh sách</button>
+        </div>
+        <form id="news-form" autocomplete="off">
+          <div class="news-form-grid">
+            <div class="field">
+              <label for="news-title">Tiêu đề bài viết *</label>
+              <input id="news-title" type="text" placeholder="Ví dụ: Lịch mở thưởng Tết Nguyên Đán 2026" required/>
+            </div>
+            <div class="field">
+              <label for="news-slug">Đường dẫn (Slug URL)</label>
+              <input id="news-slug" type="text" placeholder="tu-dong-tao-tu-tieu-de"/>
+            </div>
+          </div>
+          <div class="field">
+            <label for="news-summary">Mô tả ngắn (hiển thị ngoài danh sách &amp; SEO)</label>
+            <textarea id="news-summary" rows="2" placeholder="Tóm tắt ngắn gọn nội dung bài viết..."></textarea>
+          </div>
+          <div class="field">
+            <label for="news-cover">Ảnh bìa bài viết</label>
+            <div class="cover-row">
+              <input id="news-cover" type="text" placeholder="Dán URL ảnh hoặc bấm nút tải ảnh lên S3..."/>
+              <input id="news-cover-file" type="file" accept="image/jpeg,image/png,image/webp,image/gif" hidden/>
+              <button type="button" class="btn-secondary" id="btn-upload-cover">Tải ảnh bìa lên S3</button>
+            </div>
+            <img id="news-cover-preview" class="cover-preview" alt="Xem trước ảnh bìa" hidden/>
+          </div>
+          <div class="field">
+            <label for="news-editor">Nội dung bài viết (Soạn thảo như Word — hỗ trợ chèn ảnh, chèn link, bảng, màu chữ, font)</label>
+            <textarea id="news-editor" rows="16"></textarea>
+          </div>
+          <div style="display:flex;gap:.6rem;flex-wrap:wrap;justify-content:flex-end;margin-top:1rem">
+            <button type="button" class="btn-secondary" id="btn-news-preview-draft">Xem trước giao diện người dùng</button>
+            <button type="button" class="btn-secondary" id="btn-news-cancel">Hủy</button>
+            <button type="submit" class="btn" id="btn-news-save">Đăng bài viết</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 4. Xem bài viết (load đúng nội dung như trang người dùng) -->
+      <div id="news-preview-view" class="panel" hidden>
+        <div class="panel__head">
+          <h2 class="panel__title">Xem bài viết (Giao diện người dùng)</h2>
+          <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+            <a id="btn-open-public" class="btn-secondary" style="display:inline-flex;align-items:center;text-decoration:none" target="_blank" rel="noopener noreferrer" hidden>Mở trang công khai ↗</a>
+            <button type="button" class="btn-secondary" id="btn-preview-to-edit" hidden>Chỉnh sửa</button>
+            <button type="button" class="btn" id="btn-news-back-preview">← Quay lại</button>
+          </div>
+        </div>
+        <article class="preview-shell">
+          <h1 class="preview-shell__title" id="pv-title"></h1>
+          <div class="preview-shell__meta" id="pv-meta"></div>
+          <img class="preview-shell__cover" id="pv-cover" alt="" hidden/>
+          <div class="preview-shell__body" id="pv-body"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Modal xác nhận xóa vĩnh viễn kiểu AWS (bắt gõ đúng chữ delete) -->
+    <div id="delete-modal" class="modal-backdrop" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="del-title">
+        <h3 id="del-title">Xác nhận xóa vĩnh viễn bài viết</h3>
+        <p>Hành động này sẽ <strong>xóa vĩnh viễn</strong> bài viết khỏi cơ sở dữ liệu và gỡ trang HTML trên website. Không thể khôi phục sau khi xóa.</p>
+        <div class="modal-target">
+          <div><strong>Tiêu đề:</strong> <span id="del-article-title"></span></div>
+          <div><strong>Slug:</strong> <code id="del-article-slug"></code></div>
+        </div>
+        <div class="field">
+          <label for="delete-confirm-input">Nhập chính xác chữ <strong>delete</strong> để xác nhận:</label>
+          <input id="delete-confirm-input" type="text" placeholder="delete" autocomplete="off"/>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn-secondary" id="btn-cancel-delete">Hủy</button>
+          <button type="button" class="btn" id="btn-confirm-delete" disabled>Xóa vĩnh viễn</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script>
@@ -211,7 +356,9 @@
       var HARDCODED_API_URL = "https://37lgg7u6utw4ehmqwix7r74qwa0apedk.lambda-url.ap-southeast-1.on.aws/";
       var DEFAULT_API_URL = HARDCODED_API_URL || localStorage.getItem("xscd.admin.api") || "";
       var TOKEN_KEY = "xscd.admin.token";
-      var state = { range: "24h", from: "", to: "", limit: "200", errLimit: "30", loading: false, accessRows: [], chart: null };
+      var NEWS_API_KEY = "xscd.admin.newsApi";
+      var state = { range: "24h", from: "", to: "", limit: "200", errLimit: "30", loading: false, accessRows: [], chart: null, activeTab: "analytics" };
+      var newsState = { apiUrl: sessionStorage.getItem(NEWS_API_KEY) || localStorage.getItem(NEWS_API_KEY) || "", articles: [], mode: "create", editingSlug: "", previewFrom: "list", deleteSlug: "", busy: false, editorReady: false };
 
       var $ = function (id) { return document.getElementById(id); };
       function clearInputs() {
@@ -286,6 +433,7 @@
           if (res.status === 401) { logout(); return; }
           var data = await res.json();
           if (!res.ok) { alert(data.error || "Không tải được dữ liệu"); return; }
+          if (data.newsApiUrl) saveNewsApiUrl(data.newsApiUrl);
           $("updated-at").textContent = "Cập nhật: " + fmtVnTime(data.generatedAt);
           renderKpis(data);
           renderChart(data.metrics || {});
@@ -409,10 +557,30 @@
       }
       initResizableColumns();
 
+      function saveNewsApiUrl(url) {
+        var clean = String(url || "").trim().replace(/\/+$/, "");
+        if (!clean) return;
+        newsState.apiUrl = clean;
+        sessionStorage.setItem(NEWS_API_KEY, clean);
+        localStorage.setItem(NEWS_API_KEY, clean);
+      }
+
+      function switchMainTab(tab) {
+        state.activeTab = tab;
+        $("tab-analytics").classList.toggle("is-on", tab === "analytics");
+        $("tab-news").classList.toggle("is-on", tab === "news");
+        $("dash-view").hidden = tab !== "analytics";
+        $("news-view").hidden = tab !== "news";
+        if (tab === "news") {
+          showNewsSubView("list");
+          loadNewsList();
+        }
+      }
+
       function showDash() {
         $("login-view").hidden = true;
-        $("dash-view").hidden = false;
         $("top-actions").hidden = false;
+        switchMainTab("analytics");
         loadData();
       }
 
@@ -420,6 +588,7 @@
         sessionStorage.removeItem(TOKEN_KEY);
         clearInputs();
         $("dash-view").hidden = true;
+        $("news-view").hidden = true;
         $("top-actions").hidden = true;
         $("login-view").hidden = false;
       }
@@ -441,6 +610,7 @@
           var data = await res.json();
           if (!res.ok) throw new Error(data.error || "Tên đăng nhập và mật khẩu không đúng");
           sessionStorage.setItem(TOKEN_KEY, data.token);
+          if (data.newsApiUrl) saveNewsApiUrl(data.newsApiUrl);
           clearInputs();
           showDash();
         } catch (err) {
@@ -495,6 +665,378 @@
       $("btn-refresh").addEventListener("click", loadData);
       $("btn-logout").addEventListener("click", logout);
       $("log-filter").addEventListener("input", renderAccessTable);
+      $("tab-analytics").addEventListener("click", function () { switchMainTab("analytics"); });
+      $("tab-news").addEventListener("click", function () { switchMainTab("news"); });
+
+      // ==================== QUẢN LÝ TIN TỨC (4 GIAO DIỆN + WORD EDITOR + XÓA AWS) ====================
+      function slugifyVi(str) {
+        return String(str || "").trim()
+          .replace(/đ/g, "d").replace(/Đ/g, "D")
+          .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+          .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 96);
+      }
+
+      function ensureNewsApiUrl() {
+        if (newsState.apiUrl) return newsState.apiUrl;
+        var entered = window.prompt("Nhập NewsApiUrl (lấy từ kết quả sam deploy):");
+        if (entered && entered.trim()) {
+          saveNewsApiUrl(entered.trim());
+          return newsState.apiUrl;
+        }
+        return "";
+      }
+
+      function setNewsLoading(on, msg) {
+        newsState.busy = on;
+        $("news-loading").hidden = !on;
+        if (msg) $("news-loading-text").textContent = msg;
+        document.querySelectorAll("#news-view button, #news-view input, #news-view textarea").forEach(function (el) {
+          if (el.id === "news-slug" && newsState.mode === "edit") return;
+          el.disabled = on;
+        });
+      }
+
+      function showNewsSubView(which) {
+        $("news-list-view").hidden = which !== "list";
+        $("news-editor-view").hidden = which !== "editor";
+        $("news-preview-view").hidden = which !== "preview";
+      }
+
+      async function uploadImageToS3(fileOrBlob, filename) {
+        var base = ensureNewsApiUrl();
+        if (!base) throw new Error("Chưa có NewsApiUrl");
+        var contentType = fileOrBlob.type || "image/jpeg";
+        var presignRes = await fetch(base + "/api/admin/news/upload-url", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token() },
+          body: JSON.stringify({ filename: filename || "image.jpg", contentType: contentType })
+        });
+        if (presignRes.status === 401) { logout(); throw new Error("Hết phiên đăng nhập"); }
+        var presign = await presignRes.json();
+        if (!presignRes.ok) throw new Error(presign.error || "Không tạo được link upload ảnh");
+
+        var putRes = await fetch(presign.uploadUrl, {
+          method: "PUT",
+          headers: { "Content-Type": contentType, "Cache-Control": presign.cacheControl || "public, max-age=31536000, immutable" },
+          body: fileOrBlob
+        });
+        if (!putRes.ok) throw new Error("Upload ảnh lên S3 thất bại (" + putRes.status + ")");
+        return presign.publicUrl;
+      }
+
+      function initWordEditor(initialHtml) {
+        if (!window.tinymce) {
+          $("news-editor").value = initialHtml || "";
+          return;
+        }
+        var existing = window.tinymce.get("news-editor");
+        if (existing) {
+          existing.setContent(initialHtml || "");
+          return;
+        }
+        window.tinymce.init({
+          selector: "#news-editor",
+          license_key: "gpl",
+          height: 520,
+          menubar: "file edit view insert format tools table",
+          plugins: "lists link image table code fullscreen wordcount autolink searchreplace charmap visualblocks",
+          toolbar: "undo redo | blocks fontfamily fontsize | bold italic underline strikethrough | forecolor backcolor | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent | link image table | removeformat fullscreen",
+          automatic_uploads: true,
+          images_upload_handler: function (blobInfo) {
+            return uploadImageToS3(blobInfo.blob(), blobInfo.filename());
+          },
+          content_style: "body { font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 1.7; padding: 8px 12px; } img { max-width: 100%; height: auto; }",
+          setup: function (ed) {
+            ed.on("init", function () {
+              newsState.editorReady = true;
+              ed.setContent(initialHtml || "");
+            });
+          }
+        });
+      }
+
+      function getEditorHtml() {
+        var ed = window.tinymce && window.tinymce.get("news-editor");
+        return ed ? ed.getContent() : $("news-editor").value;
+      }
+
+      async function loadNewsList() {
+        var base = ensureNewsApiUrl();
+        if (!base) return;
+        setNewsLoading(true, "Đang tải danh sách bài viết...");
+        try {
+          var res = await fetch(base + "/api/admin/news", {
+            headers: { "Authorization": "Bearer " + token() }
+          });
+          if (res.status === 401) { logout(); return; }
+          var data = await res.json();
+          if (!res.ok) { alert(data.error || "Không tải được danh sách bài viết"); return; }
+          newsState.articles = data.articles || [];
+          $("news-total").textContent = "(" + newsState.articles.length + " bài)";
+          renderNewsTable();
+        } catch (err) {
+          alert("Lỗi kết nối News API: " + (err.message || err));
+        } finally {
+          setNewsLoading(false);
+        }
+      }
+
+      function renderNewsTable() {
+        if (!newsState.articles.length) {
+          $("tbl-news").innerHTML = "<tr><td colspan='5' style='text-align:center;padding:1.5rem;color:var(--ink-2)'>Chưa có bài viết nào. Bấm \"+ Thêm bài viết mới\" để tạo bài đầu tiên.</td></tr>";
+          return;
+        }
+        $("tbl-news").innerHTML = newsState.articles.map(function (a) {
+          var s = esc(a.slug);
+          return "<tr>" +
+            "<td title='" + esc(a.title) + "'><strong>" + esc(a.title) + "</strong></td>" +
+            "<td class='m-hide' title='" + s + "'><code>" + s + "</code></td>" +
+            "<td>" + esc(a.createdAtDisplay) + "</td>" +
+            "<td class='m-hide'>&#128077; " + Number(a.likes || 0) + " / &#128078; " + Number(a.dislikes || 0) + "</td>" +
+            "<td><div class='news-actions'>" +
+              "<button type='button' class='btn-sm' data-news-act='view' data-slug='" + s + "'>Xem</button>" +
+              "<button type='button' class='btn-sm' data-news-act='edit' data-slug='" + s + "'>Sửa</button>" +
+              "<button type='button' class='btn-sm btn-sm--danger' data-news-act='del' data-slug='" + s + "'>Xóa</button>" +
+            "</div></td></tr>";
+        }).join("");
+      }
+
+      function openCreateEditor() {
+        newsState.mode = "create";
+        newsState.editingSlug = "";
+        $("news-editor-heading").textContent = "Thêm bài viết mới";
+        $("btn-news-save").textContent = "Đăng bài viết";
+        $("news-title").value = "";
+        $("news-slug").value = "";
+        $("news-slug").disabled = false;
+        $("news-summary").value = "";
+        $("news-cover").value = "";
+        updateCoverPreview("");
+        showNewsSubView("editor");
+        initWordEditor("");
+      }
+
+      async function openEditEditor(slug) {
+        var base = ensureNewsApiUrl();
+        if (!base) return;
+        setNewsLoading(true, "Đang tải nội dung bài viết...");
+        try {
+          var res = await fetch(base + "/api/admin/news?slug=" + encodeURIComponent(slug), {
+            headers: { "Authorization": "Bearer " + token() }
+          });
+          if (res.status === 401) { logout(); return; }
+          var data = await res.json();
+          if (!res.ok) { alert(data.error || "Không tải được bài viết"); return; }
+          var a = data.article;
+          newsState.mode = "edit";
+          newsState.editingSlug = a.slug;
+          $("news-editor-heading").textContent = "Chỉnh sửa bài viết";
+          $("btn-news-save").textContent = "Lưu thay đổi";
+          $("news-title").value = a.title || "";
+          $("news-slug").value = a.slug || "";
+          $("news-slug").disabled = true;
+          $("news-summary").value = a.summary || "";
+          $("news-cover").value = a.coverUrl || "";
+          updateCoverPreview(a.coverUrl || "");
+          showNewsSubView("editor");
+          initWordEditor(a.contentHtml || "");
+        } catch (err) {
+          alert("Lỗi tải bài viết: " + (err.message || err));
+        } finally {
+          setNewsLoading(false);
+          $("news-slug").disabled = true;
+        }
+      }
+
+      async function openArticleViewer(slug) {
+        var base = ensureNewsApiUrl();
+        if (!base) return;
+        setNewsLoading(true, "Đang tải bài viết...");
+        try {
+          var res = await fetch(base + "/api/admin/news?slug=" + encodeURIComponent(slug), {
+            headers: { "Authorization": "Bearer " + token() }
+          });
+          if (res.status === 401) { logout(); return; }
+          var data = await res.json();
+          if (!res.ok) { alert(data.error || "Không tải được bài viết"); return; }
+          var a = data.article;
+          newsState.previewFrom = "list";
+          newsState.editingSlug = a.slug;
+          renderPreviewShell(a, true);
+          showNewsSubView("preview");
+        } catch (err) {
+          alert("Lỗi tải bài viết: " + (err.message || err));
+        } finally {
+          setNewsLoading(false);
+        }
+      }
+
+      function renderPreviewShell(a, isPublished) {
+        $("pv-title").textContent = a.title || "(Chưa có tiêu đề)";
+        $("pv-meta").textContent = (a.createdAtDisplay ? "Đăng lúc: " + a.createdAtDisplay : "Xem trước bản nháp") +
+          " · Thích: " + Number(a.likes || 0) + " · Không thích: " + Number(a.dislikes || 0);
+        if (a.coverUrl) {
+          $("pv-cover").src = a.coverUrl;
+          $("pv-cover").hidden = false;
+        } else {
+          $("pv-cover").hidden = true;
+        }
+        $("pv-body").innerHTML = a.contentHtml || "<p><em>(Chưa có nội dung)</em></p>";
+        if (isPublished && a.slug) {
+          $("btn-open-public").href = "/tin-tuc/" + a.slug + "/index.html";
+          $("btn-open-public").hidden = false;
+          $("btn-preview-to-edit").hidden = false;
+        } else {
+          $("btn-open-public").hidden = true;
+          $("btn-preview-to-edit").hidden = true;
+        }
+      }
+
+      function openDeleteModal(slug) {
+        var found = newsState.articles.find(function (x) { return x.slug === slug; });
+        newsState.deleteSlug = slug;
+        $("del-article-title").textContent = found ? found.title : slug;
+        $("del-article-slug").textContent = slug;
+        $("delete-confirm-input").value = "";
+        $("btn-confirm-delete").disabled = true;
+        $("delete-modal").hidden = false;
+        $("delete-confirm-input").focus();
+      }
+
+      function closeDeleteModal() {
+        newsState.deleteSlug = "";
+        $("delete-confirm-input").value = "";
+        $("btn-confirm-delete").disabled = true;
+        $("delete-modal").hidden = true;
+      }
+
+      function updateCoverPreview(url) {
+        if (url && url.trim()) {
+          $("news-cover-preview").src = url.trim();
+          $("news-cover-preview").hidden = false;
+        } else {
+          $("news-cover-preview").hidden = true;
+        }
+      }
+
+      $("btn-news-refresh").addEventListener("click", loadNewsList);
+      $("btn-news-create").addEventListener("click", openCreateEditor);
+      $("btn-news-back-edit").addEventListener("click", function () { showNewsSubView("list"); });
+      $("btn-news-cancel").addEventListener("click", function () { showNewsSubView("list"); });
+      $("btn-news-back-preview").addEventListener("click", function () {
+        showNewsSubView(newsState.previewFrom === "editor" ? "editor" : "list");
+      });
+      $("btn-preview-to-edit").addEventListener("click", function () {
+        if (newsState.editingSlug) openEditEditor(newsState.editingSlug);
+      });
+
+      $("news-title").addEventListener("input", function () {
+        if (newsState.mode === "create") {
+          $("news-slug").value = slugifyVi($("news-title").value);
+        }
+      });
+      $("news-cover").addEventListener("input", function () { updateCoverPreview($("news-cover").value); });
+      $("btn-upload-cover").addEventListener("click", function () { $("news-cover-file").click(); });
+      $("news-cover-file").addEventListener("change", async function () {
+        var file = $("news-cover-file").files && $("news-cover-file").files[0];
+        if (!file) return;
+        setNewsLoading(true, "Đang tải ảnh bìa lên S3...");
+        try {
+          var url = await uploadImageToS3(file, file.name);
+          $("news-cover").value = url;
+          updateCoverPreview(url);
+        } catch (err) {
+          alert("Lỗi tải ảnh bìa: " + (err.message || err));
+        } finally {
+          $("news-cover-file").value = "";
+          setNewsLoading(false);
+        }
+      });
+
+      $("btn-news-preview-draft").addEventListener("click", function () {
+        newsState.previewFrom = "editor";
+        renderPreviewShell({
+          title: $("news-title").value.trim(),
+          slug: $("news-slug").value.trim(),
+          coverUrl: $("news-cover").value.trim(),
+          contentHtml: getEditorHtml(),
+          likes: 0,
+          dislikes: 0
+        }, false);
+        showNewsSubView("preview");
+      });
+
+      $("news-form").addEventListener("submit", async function (e) {
+        e.preventDefault();
+        if (newsState.busy) return;
+        var base = ensureNewsApiUrl();
+        if (!base) return;
+        var payload = {
+          title: $("news-title").value.trim(),
+          slug: $("news-slug").value.trim(),
+          summary: $("news-summary").value.trim(),
+          coverUrl: $("news-cover").value.trim(),
+          contentHtml: getEditorHtml()
+        };
+        if (!payload.title) { alert("Vui lòng nhập tiêu đề bài viết."); return; }
+
+        var isEdit = newsState.mode === "edit";
+        setNewsLoading(true, isEdit ? "Đang lưu thay đổi & cập nhật trang tĩnh..." : "Đang đăng bài & xuất bản HTML lên S3...");
+        try {
+          var res = await fetch(base + "/api/admin/news", {
+            method: isEdit ? "PUT" : "POST",
+            headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token() },
+            body: JSON.stringify(payload)
+          });
+          if (res.status === 401) { logout(); return; }
+          var data = await res.json();
+          if (!res.ok) { alert(data.error || "Không thể lưu bài viết"); return; }
+          showNewsSubView("list");
+          await loadNewsList();
+        } catch (err) {
+          alert("Lỗi lưu bài viết: " + (err.message || err));
+        } finally {
+          setNewsLoading(false);
+        }
+      });
+
+      $("tbl-news").addEventListener("click", function (e) {
+        var btn = e.target.closest("[data-news-act]");
+        if (!btn) return;
+        var act = btn.getAttribute("data-news-act");
+        var slug = btn.getAttribute("data-slug");
+        if (act === "view") openArticleViewer(slug);
+        else if (act === "edit") openEditEditor(slug);
+        else if (act === "del") openDeleteModal(slug);
+      });
+
+      $("delete-confirm-input").addEventListener("input", function () {
+        $("btn-confirm-delete").disabled = $("delete-confirm-input").value.trim() !== "delete";
+      });
+      $("btn-cancel-delete").addEventListener("click", closeDeleteModal);
+      $("btn-confirm-delete").addEventListener("click", async function () {
+        if ($("delete-confirm-input").value.trim() !== "delete" || !newsState.deleteSlug) return;
+        var slugToDelete = newsState.deleteSlug;
+        var base = ensureNewsApiUrl();
+        if (!base) return;
+        $("btn-confirm-delete").disabled = true;
+        $("btn-confirm-delete").textContent = "Đang xóa...";
+        try {
+          var res = await fetch(base + "/api/admin/news?slug=" + encodeURIComponent(slugToDelete) + "&confirm=delete", {
+            method: "DELETE",
+            headers: { "Authorization": "Bearer " + token() }
+          });
+          if (res.status === 401) { closeDeleteModal(); logout(); return; }
+          var data = await res.json();
+          if (!res.ok) { alert(data.error || "Không thể xóa bài viết"); return; }
+          closeDeleteModal();
+          await loadNewsList();
+        } catch (err) {
+          alert("Lỗi xóa bài viết: " + (err.message || err));
+        } finally {
+          $("btn-confirm-delete").textContent = "Xóa vĩnh viễn";
+        }
+      });
 
       if (token() && apiUrl()) showDash();
     })();

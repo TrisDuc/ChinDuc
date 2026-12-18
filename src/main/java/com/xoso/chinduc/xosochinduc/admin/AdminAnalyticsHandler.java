@@ -50,6 +50,7 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
     private final String distributionId;
     private final String adminUsername;
     private final String adminPassword;
+    private final String newsApiUrl;
     private final byte[] hmacKey;
 
     public AdminAnalyticsHandler() {
@@ -65,6 +66,7 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
         this.distributionId = env("CF_DISTRIBUTION_ID", "E3J3FIVNK1X6H5");
         this.adminUsername = env("ADMIN_USERNAME", "admin");
         this.adminPassword = env("ADMIN_PASSWORD", "");
+        this.newsApiUrl = env("NEWS_API_URL", "");
         String secret = env("ADMIN_TOKEN_SECRET", this.adminPassword + "::xscd-admin-secret");
         this.hmacKey = secret.getBytes(StandardCharsets.UTF_8);
     }
@@ -95,7 +97,13 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
                     return response(401, Map.of("error", "Tên đăng nhập và mật khẩu không đúng"));
                 }
                 long exp = Instant.now().getEpochSecond() + TOKEN_TTL_SECONDS;
-                return response(200, Map.of("token", signToken(exp), "expiresAt", exp));
+                Map<String, Object> loginRes = new LinkedHashMap<>();
+                loginRes.put("token", signToken(exp));
+                loginRes.put("expiresAt", exp);
+                if (!newsApiUrl.isBlank()) {
+                    loginRes.put("newsApiUrl", newsApiUrl);
+                }
+                return response(200, loginRes);
             }
 
             Map<String, Object> headers = (Map<String, Object>) event.getOrDefault("headers", Map.of());
@@ -200,6 +208,9 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
         out.put("topIps", awaitQuery(idIps));
         out.put("errors", errorRows);
         out.put("topUrls", awaitQuery(idUrls));
+        if (!newsApiUrl.isBlank()) {
+            out.put("newsApiUrl", newsApiUrl);
+        }
         return out;
     }
 

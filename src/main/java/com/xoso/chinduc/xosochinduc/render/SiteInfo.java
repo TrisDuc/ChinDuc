@@ -8,7 +8,7 @@ import java.util.Map;
  * Thông tin đại lý hiển thị ở header (dải xanh lá trên cùng) và footer — NƠI DUY NHẤT khai báo, theo nội dung biển hiệu.
  * Đổi số điện thoại / địa chỉ ở đây là mọi trang tự cập nhật. Template đọc qua biến {@code shop}.
  */
-final class SiteInfo {
+public final class SiteInfo {
 
     /** "Đại lý vé số" + "Chín Đức" ghép thành tên thương hiệu ở logo chữ. */
     private static final String KICKER = "Đại lý vé số";
@@ -26,7 +26,7 @@ final class SiteInfo {
     }
 
     /** { kicker, name, taglineLead, taglineRest, address, phones[{display, tel}] } */
-    static Map<String, Object> model() {
+    public static Map<String, Object> model() {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("kicker", KICKER);
         m.put("name", NAME);

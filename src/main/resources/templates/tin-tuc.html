@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead('Tin tức – Xổ Số Chín Đức', 'Tin tức, thông báo lịch mở thưởng và chia sẻ mới nhất từ Đại lý vé số Chín Đức.')}"></th:block>
+</head>
+<body class="page-news">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('NEWS')}"></header>
+
+<main id="main" class="container page">
+    <section class="page-head" aria-labelledby="news-title">
+        <h1 class="page-head__title" id="news-title">Tin tức</h1>
+        <p class="page-head__date">Thông báo &amp; bài viết từ <strong th:text="|${shop.kicker} ${shop.name}|">Đại lý vé số Chín Đức</strong></p>
+    </section>
+
+    <div class="news-empty" th:if="${#lists.isEmpty(articles)}">
+        <p>Hiện chưa có bài viết nào được đăng. Vui lòng quay lại sau.</p>
+    </div>
+
+    <section class="news-grid" th:unless="${#lists.isEmpty(articles)}" aria-label="Danh sách bài viết">
+        <article class="news-card" th:each="item : ${articles}">
+            <a class="news-card__link" th:href="(${basePath} ?: '') + 'tin-tuc/' + ${item.slug} + '/index.html'">
+                <div class="news-card__thumb" th:if="${item.coverUrl != null and !#strings.isEmpty(item.coverUrl)}">
+                    <img th:src="${item.coverUrl}" th:alt="${item.title}" loading="lazy"/>
+                </div>
+                <div class="news-card__body">
+                    <h2 class="news-card__title" th:text="${item.title}">Tiêu đề bài viết</h2>
+                    <p class="news-card__summary" th:if="${item.summary != null and !#strings.isEmpty(item.summary)}" th:text="${item.summary}">Mô tả ngắn</p>
+                    <div class="news-card__meta">
+                        <time th:text="${item.createdAtDisplay}">17/12/2026 09:00</time>
+                        <span>&#128077; <strong th:text="${item.likes}">0</strong></span>
+                    </div>
+                </div>
+            </a>
+        </article>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

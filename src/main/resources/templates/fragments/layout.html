@@ -136,6 +136,14 @@
                     </a>
                 </li>
                 <li>
+                    <a th:href="(${basePath} ?: '') + 'tin-tuc/index.html'" href="#" data-nav="NEWS"
+                       th:classappend="${active == 'NEWS'} ? 'is-active'"
+                       th:aria-current="${active == 'NEWS'} ? 'page' : null">
+                        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5zM8 8h7M8 12h7M8 16h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                        <span>Tin tức</span>
+                    </a>
+                </li>
+                <li>
                     <a th:href="(${basePath} ?: '') + 'cai-dat-in.html'" href="#" data-nav="SETTINGS"
                        th:classappend="${active == 'SETTINGS'} ? 'is-active'"
                        th:aria-current="${active == 'SETTINGS'} ? 'page' : null">
@@ -194,6 +202,7 @@
             <a th:href="(${basePath} ?: '') + 'xsmb/index.html'" href="#">Miền Bắc</a>
             <a th:href="(${basePath} ?: '') + 'xsmt/index.html'" href="#">Miền Trung</a>
             <a th:href="(${basePath} ?: '') + 'xsmn/index.html'" href="#">Miền Nam</a>
+            <a th:href="(${basePath} ?: '') + 'tin-tuc/index.html'" href="#">Tin tức</a>
             <a th:href="(${basePath} ?: '') + 'cai-dat-in.html'" href="#">Cài đặt vé dò</a>
             <a th:href="(${basePath} ?: '') + 'lien-he.html'" href="#">Giới thiệu &amp; Liên hệ</a>
             <a th:href="(${basePath} ?: '') + 'chinh-sach-bao-mat.html'" href="#">Chính sách bảo mật</a>
