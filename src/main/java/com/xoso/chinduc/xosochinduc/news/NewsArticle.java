@@ -18,9 +18,7 @@ public record NewsArticle(
         String coverUrl,
         String contentHtml,
         String createdAt,
-        String updatedAt,
-        long likes,
-        long dislikes
+        String updatedAt
 ) {
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter DISPLAY_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
@@ -55,8 +53,6 @@ public record NewsArticle(
         m.put("updatedAt", updatedAt != null ? updatedAt : "");
         m.put("createdAtDisplay", createdAtDisplay());
         m.put("updatedAtDisplay", updatedAtDisplay());
-        m.put("likes", likes);
-        m.put("dislikes", dislikes);
         m.put("publicPath", "/tin-tuc/" + slug + "/index.html");
         return m;
     }

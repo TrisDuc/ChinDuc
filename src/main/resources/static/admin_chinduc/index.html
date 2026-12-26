@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <meta name="robots" content="noindex, nofollow"/>
   <title>Quản trị – Xổ Số Chín Đức</title>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/tinymce@7/tinymce.min.js" referrerpolicy="origin"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.js" integrity="sha384-tgbB5AKnszdcfwcZtTfuhR3Ko1XZdlDfsLtkxiiAZiVkkXCkFmp+FQFh+V/UTo54" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tinymce@7.9.3/tinymce.min.js" integrity="sha384-Ovv1ZPEkpW4ElBKDKaEIPkNfTTadFpifFwNJOBnuStg0PQ0RBln5Lsf9AI8BsCmx" crossorigin="anonymous" referrerpolicy="origin"></script>
   <style>
     :root {
       --red: #C8191F; --red-dark: #9B1217; --bg: #F6F4F2; --card: #FFFFFF;
@@ -256,11 +256,10 @@
           <table>
             <thead>
               <tr>
-                <th style="width:36%">Tiêu đề</th>
-                <th style="width:22%" class="m-hide">Đường dẫn (Slug)</th>
-                <th style="width:15%">Ngày đăng</th>
-                <th style="width:10%" class="m-hide">Like / Dislike</th>
-                <th style="width:17%">Thao tác</th>
+                <th style="width:40%">Tiêu đề</th>
+                <th style="width:24%" class="m-hide">Đường dẫn (Slug)</th>
+                <th style="width:16%">Ngày đăng</th>
+                <th style="width:20%">Thao tác</th>
               </tr>
             </thead>
             <tbody id="tbl-news"></tbody>
@@ -783,7 +782,7 @@
 
       function renderNewsTable() {
         if (!newsState.articles.length) {
-          $("tbl-news").innerHTML = "<tr><td colspan='5' style='text-align:center;padding:1.5rem;color:var(--ink-2)'>Chưa có bài viết nào. Bấm \"+ Thêm bài viết mới\" để tạo bài đầu tiên.</td></tr>";
+          $("tbl-news").innerHTML = "<tr><td colspan='4' style='text-align:center;padding:1.5rem;color:var(--ink-2)'>Chưa có bài viết nào. Bấm \"+ Thêm bài viết mới\" để tạo bài đầu tiên.</td></tr>";
           return;
         }
         $("tbl-news").innerHTML = newsState.articles.map(function (a) {
@@ -792,7 +791,6 @@
             "<td title='" + esc(a.title) + "'><strong>" + esc(a.title) + "</strong></td>" +
             "<td class='m-hide' title='" + s + "'><code>" + s + "</code></td>" +
             "<td>" + esc(a.createdAtDisplay) + "</td>" +
-            "<td class='m-hide'>&#128077; " + Number(a.likes || 0) + " / &#128078; " + Number(a.dislikes || 0) + "</td>" +
             "<td><div class='news-actions'>" +
               "<button type='button' class='btn-sm' data-news-act='view' data-slug='" + s + "'>Xem</button>" +
               "<button type='button' class='btn-sm' data-news-act='edit' data-slug='" + s + "'>Sửa</button>" +
@@ -873,8 +871,7 @@
 
       function renderPreviewShell(a, isPublished) {
         $("pv-title").textContent = a.title || "(Chưa có tiêu đề)";
-        $("pv-meta").textContent = (a.createdAtDisplay ? "Đăng lúc: " + a.createdAtDisplay : "Xem trước bản nháp") +
-          " · Thích: " + Number(a.likes || 0) + " · Không thích: " + Number(a.dislikes || 0);
+        $("pv-meta").textContent = (a.createdAtDisplay ? "Đăng lúc: " + a.createdAtDisplay : "Xem trước bản nháp");
         if (a.coverUrl) {
           $("pv-cover").src = a.coverUrl;
           $("pv-cover").hidden = false;
@@ -959,9 +956,7 @@
           title: $("news-title").value.trim(),
           slug: $("news-slug").value.trim(),
           coverUrl: $("news-cover").value.trim(),
-          contentHtml: getEditorHtml(),
-          likes: 0,
-          dislikes: 0
+          contentHtml: getEditorHtml()
         }, false);
         showNewsSubView("preview");
       });

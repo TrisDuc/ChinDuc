@@ -1652,24 +1652,6 @@ url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 2
 .news-content table { width: 100%; border-collapse: collapse; overflow-x: auto; display: block; }
 .news-content th, .news-content td { border: 1px solid var(--line); padding: .5rem .65rem; text-align: left; }
 
-.news-reactions {
-  margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid var(--line-soft);
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem;
-}
-.news-reactions__label { font-weight: 700; font-size: .92rem; color: var(--ink-2); }
-.news-reactions__btns { display: flex; flex-wrap: wrap; gap: .55rem; }
-.news-react-btn {
-  display: inline-flex; align-items: center; gap: .45rem;
-  min-height: 2.5rem; padding: .4rem 1rem; border-radius: 999px;
-  border: 1.5px solid var(--line); background: var(--card); color: var(--ink);
-  font: inherit; font-size: .9rem; font-weight: 700; cursor: pointer;
-  transition: background .15s, border-color .15s, color .15s, transform .1s;
-}
-.news-react-btn:hover:not(:disabled) { border-color: var(--red); background: var(--red-soft); color: var(--red-ink); }
-.news-react-btn:disabled { opacity: .6; cursor: wait; }
-.news-react-btn.is-active[data-react="like"] { background: #ECFDF5; border-color: #059669; color: #065F46; }
-.news-react-btn.is-active[data-react="dislike"] { background: #FEF2F2; border-color: #DC2626; color: #991B1B; }
-
 .news-related { max-width: 54rem; margin-inline: auto; width: 100%; }
 .news-related__list { display: flex; flex-direction: column; gap: .55rem; margin-top: .5rem; }
 .news-related__item {

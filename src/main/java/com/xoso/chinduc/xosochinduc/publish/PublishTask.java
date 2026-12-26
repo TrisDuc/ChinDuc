@@ -1,6 +1,7 @@
 package com.xoso.chinduc.xosochinduc.publish;
 
 import com.xoso.chinduc.xosochinduc.render.StaticSiteMinhNgocGenerator.Scope;
+import com.xoso.chinduc.xosochinduc.schedule.NoDrawDates;
 import com.xoso.chinduc.xosochinduc.schedule.WeekdayStationSchedule;
 
 import java.time.LocalDate;
@@ -50,6 +51,9 @@ public enum PublishTask {
     }
 
     static List<String> stationsOf(String region, LocalDate date) {
+        if (NoDrawDates.isNoDraw(date)) {
+            return List.of();                      // ngày nghỉ (Tết/lễ) khai báo trong NO_DRAW_DATES
+        }
         List<String> stations = switch (region) {
             case "MB" -> List.of("MB");
             case "MT" -> WeekdayStationSchedule.mienTrungStations(date.getDayOfWeek());

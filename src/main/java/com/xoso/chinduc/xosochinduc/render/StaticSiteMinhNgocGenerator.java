@@ -157,7 +157,7 @@ public class StaticSiteMinhNgocGenerator {
     private SiteCalendar calendar;
 
     /** Khi true (backfill lịch sử), chỉ ghi archivePath, tuyệt đối không ghi đè các trang latest (index.html, xsmb/index.html...). */
-//    private boolean archiveOnly;
+    private boolean archiveOnly;
 
     /**
      * Phạm vi một lần sinh trang. {@link #ALL} là hành vi gốc (chạy local / khởi tạo site). Bốn phạm vi còn lại dành cho
@@ -201,7 +201,24 @@ public class StaticSiteMinhNgocGenerator {
 
     /** Như {@link #generate(LocalDate)} nhưng chỉ ghi các trang thuộc {@code scope}. */
     public void generate(LocalDate date, Scope scope) throws IOException {
-//        this.archiveOnly = false;
+        generate(date, scope, false);
+    }
+
+    /**
+     * Như {@link #generate(LocalDate, Scope)}. Khi {@code archiveOnly} = true (ngày quá khứ / backfill) CHỈ ghi các trang
+     * theo ngày: tuyệt đối không ghi đè trang "mới nhất" (index.html, xsmb/index.html, trang đài mới nhất...) và không ghi
+     * lại 404/static/robots. Đây là hàng rào chống việc chạy lại một ngày cũ làm trang chủ hiển thị ngày cũ.
+     */
+    public void generate(LocalDate date, Scope scope, boolean archiveOnly) throws IOException {
+        this.archiveOnly = archiveOnly;
+        try {
+            generateInternal(date, scope);
+        } finally {
+            this.archiveOnly = false;
+        }
+    }
+
+    private void generateInternal(LocalDate date, Scope scope) throws IOException {
         SiteCalendar cal = new SiteCalendar(date, NAV_WINDOW_DAYS);   // chỉ để điều hướng, xem NAV_WINDOW_DAYS
         this.calendar = cal;
         checkStationSlugs();
@@ -211,7 +228,7 @@ public class StaticSiteMinhNgocGenerator {
         common.put("navLatest", navLatest(date));     // đích 3 liên kết miền trên thanh điều hướng chính (header mọi trang)
 
         renderDay(cal, date, common, scope);
-        if (scope == Scope.ALL) {
+        if (scope == Scope.ALL  && !archiveOnly) {
             renderLivePage(common, date);
             renderNotFound(common);
             renderPrintSettings(common, date);
@@ -1050,7 +1067,7 @@ public class StaticSiteMinhNgocGenerator {
     private void writePage(String template, Map<String, Object> vars, String archivePath, String latestPath)
             throws IOException {
         renderAndWrite(template, vars, basePathOf(archivePath), outputDir.resolve(archivePath));
-        if (latestPath != null) {
+        if (latestPath != null && !archiveOnly) {
             renderAndWrite(template, vars, basePathOf(latestPath), outputDir.resolve(latestPath));
         }
     }
@@ -1124,6 +1141,9 @@ public class StaticSiteMinhNgocGenerator {
             ctx.setVariable("canonicalUrl", SiteUrls.canonical(siteBaseUrl, outputDir.relativize(target).toString()));
         }
         String html = engine.process(template, ctx);
+        if (SiteUrls.cleanUrlsEnabled()) {
+            html = SiteUrls.cleanLinks(html);      // CLEAN_URLS=true: liên kết nội bộ trỏ tới thư mục, không có index.html
+        }
         write(target, html);
     }
 
@@ -1142,6 +1162,12 @@ public class StaticSiteMinhNgocGenerator {
         pagesWritten++;
     }
 
+    /** Mặc định true (giữ hành vi cũ); đặt PUBLISH_ADMIN_PAGE=false nếu trang admin được triển khai riêng / giới hạn truy cập. */
+    private static boolean publishAdminPage() {
+        String v = System.getenv("PUBLISH_ADMIN_PAGE");
+        return v == null || v.isBlank() || Boolean.parseBoolean(v.trim());
+    }
+
     private void copyStaticAssets() throws IOException {
         if (!Files.exists(staticDir)) {
             return;
@@ -1150,6 +1176,9 @@ public class StaticSiteMinhNgocGenerator {
             for (Path src : (Iterable<Path>) files::iterator) {
                 if (Files.isRegularFile(src)) {
                     Path rel = staticDir.relativize(src);
+                    if (!publishAdminPage() && rel.startsWith("admin_chinduc")) {
+                        continue;        // PUBLISH_ADMIN_PAGE=false: không đưa trang quản trị lên site công khai
+                    }
                     Path dest = outputDir.resolve(rel);
                     Files.createDirectories(dest.getParent());
                     Files.copy(src, dest, StandardCopyOption.REPLACE_EXISTING);

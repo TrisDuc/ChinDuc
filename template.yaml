@@ -39,11 +39,11 @@ Parameters:
     NoEcho: true
     Default: ''
     Description: Mat khau dang nhap trang /admin_chinduc/ (truyen qua --parameter-overrides khi sam deploy)
-#  BackfillScheduleState:
-#    Type: String
-#    Default: ENABLED
-#    AllowedValues: [ENABLED, DISABLED]
-#    Description: Bat/tat lich backfill du lieu lich su (00:00-06:00 moi 10 phut, lui dan ve 2008-01-01)
+  #  BackfillScheduleState:
+  #    Type: String
+  #    Default: ENABLED
+  #    AllowedValues: [ENABLED, DISABLED]
+  #    Description: Bat/tat lich backfill du lieu lich su (00:00-06:00 moi 10 phut, lui dan ve 2008-01-01)
 
   # ================================================================ SEO - CHUA TRIEN KHAI (cho dang ky ten mien)
   # Muc dich: bat canonical, sitemap.xml, robots.txt. Can ten mien that vi cac URL nay phai la URL tuyet doi, on dinh.
@@ -362,6 +362,7 @@ Resources:
         Variables:
           ADMIN_USERNAME: !Ref AdminUsername
           ADMIN_PASSWORD: !Ref AdminPassword
+          ADMIN_TOKEN_SECRET: !Ref AdminTokenSecret
           LOG_GROUP_NAME: xosochinduc-cloudwatch
           CF_DISTRIBUTION_ID: !Ref SiteDistribution
           NEWS_API_URL: !GetAtt NewsFunctionUrl.FunctionUrl
@@ -389,6 +390,10 @@ Resources:
       KeySchema:
         - AttributeName: slug
           KeyType: HASH
+      # Tinh nang Like/Dislike da go. Muc TTL nay chi de tu don ban ghi "vote#..." con sot lai trong bang (neu co); co the xoa sau mot thoi gian.
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
 
   # ---------------------------------------------------------------- Lambda Quan ly Tin tuc & Like/Dislike
   NewsFunction:
@@ -413,6 +418,7 @@ Resources:
       Environment:
         Variables:
           ADMIN_PASSWORD: !Ref AdminPassword
+          ADMIN_TOKEN_SECRET: !Ref AdminTokenSecret
           NEWS_TABLE_NAME: !Ref NewsTable
           SITE_BUCKET: !Ref SiteBucket
           CF_DISTRIBUTION_ID: !Ref SiteDistribution

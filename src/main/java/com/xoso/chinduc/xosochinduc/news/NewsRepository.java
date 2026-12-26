@@ -21,6 +21,12 @@ import java.util.Map;
  */
 public class NewsRepository {
 
+    /**
+     * Bản ghi bình chọn cũ của tính năng Like/Dislike đã gỡ (khoá slug bắt đầu bằng "vote#"). Không còn được tạo mới, nhưng nếu còn
+     * sót trong bảng thì luôn bị loại khỏi danh sách bài để không bị đọc nhầm thành bài viết.
+     */
+    static final String VOTE_PREFIX = "vote#";
+
     private final DynamoDbClient ddb;
     private final String tableName;
 
@@ -39,6 +45,9 @@ public class NewsRepository {
             }
             var res = ddb.scan(req.build());
             for (Map<String, AttributeValue> item : res.items()) {
+                if (str(item, "slug").startsWith(VOTE_PREFIX)) {
+                    continue;                  // bản ghi bình chọn, không phải bài viết
+                }
                 out.add(fromItem(item));
             }
             lastKey = res.lastEvaluatedKey();
@@ -49,6 +58,9 @@ public class NewsRepository {
     }
 
     public NewsArticle findBySlug(String slug) {
+        if (slug == null || slug.startsWith(VOTE_PREFIX)) {
+            return null;
+        }
         var res = ddb.getItem(GetItemRequest.builder()
                 .tableName(tableName)
                 .key(Map.of("slug", AttributeValue.fromS(slug)))
@@ -68,8 +80,6 @@ public class NewsRepository {
         item.put("contentHtml", AttributeValue.fromS(article.contentHtml() != null ? article.contentHtml() : ""));
         item.put("createdAt", AttributeValue.fromS(article.createdAt()));
         item.put("updatedAt", AttributeValue.fromS(article.updatedAt()));
-        item.put("likes", AttributeValue.fromN(Long.toString(Math.max(0L, article.likes()))));
-        item.put("dislikes", AttributeValue.fromN(Long.toString(Math.max(0L, article.dislikes()))));
 
         ddb.putItem(PutItemRequest.builder()
                 .tableName(tableName)
@@ -84,30 +94,6 @@ public class NewsRepository {
                 .build());
     }
 
-    /** Cập nhật bộ đếm Like/Dislike nguyên tử (atomic) trong DynamoDB. */
-    public long[] updateReactions(String slug, int deltaLikes, int deltaDislikes) {
-        if (deltaLikes == 0 && deltaDislikes == 0) {
-            NewsArticle cur = findBySlug(slug);
-            return cur == null ? null : new long[]{cur.likes(), cur.dislikes()};
-        }
-        UpdateItemResponse res = ddb.updateItem(UpdateItemRequest.builder()
-                .tableName(tableName)
-                .key(Map.of("slug", AttributeValue.fromS(slug)))
-                .conditionExpression("attribute_exists(slug)")
-                .updateExpression("ADD likes :dl, dislikes :dd")
-                .expressionAttributeValues(Map.of(
-                        ":dl", AttributeValue.fromN(Integer.toString(deltaLikes)),
-                        ":dd", AttributeValue.fromN(Integer.toString(deltaDislikes))
-                ))
-                .returnValues(ReturnValue.ALL_NEW)
-                .build());
-
-        Map<String, AttributeValue> attrs = res.attributes();
-        long likes = Math.max(0L, num(attrs, "likes"));
-        long dislikes = Math.max(0L, num(attrs, "dislikes"));
-        return new long[]{likes, dislikes};
-    }
-
     private static NewsArticle fromItem(Map<String, AttributeValue> m) {
         return new NewsArticle(
                 str(m, "slug"),
@@ -116,9 +102,7 @@ public class NewsRepository {
                 str(m, "coverUrl"),
                 str(m, "contentHtml"),
                 str(m, "createdAt"),
-                str(m, "updatedAt"),
-                Math.max(0L, num(m, "likes")),
-                Math.max(0L, num(m, "dislikes"))
+                str(m, "updatedAt")
         );
     }
 

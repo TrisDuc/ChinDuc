@@ -35,8 +35,9 @@ public final class AssetVersion {
             "static/js/live.js",
             "static/js/news.js",
             "static/js/print-core.js",
+            "static/js/print.js",
             "static/js/print-settings.js",
-            "static/js/print.js"
+            "static/js/news.js"
     );
 
     private AssetVersion() {
@@ -93,7 +94,11 @@ public final class AssetVersion {
         ClassLoader cl = AssetVersion.class.getClassLoader();
         MessageDigest md = sha256();
         int count = 0;
-        for (String resource : CLASSPATH_ASSETS) {
+        // Cùng thứ tự (sắp theo đường dẫn tương đối) với hashDirectory => cùng nội dung cho cùng một ?v=, dù sinh ở máy local hay trong Lambda.
+        List<String> ordered = CLASSPATH_ASSETS.stream()
+                .sorted(Comparator.comparing((String r) -> r.substring("static/".length())))
+                .toList();
+        for (String resource : ordered) {
             try (InputStream in = cl.getResourceAsStream(resource)) {
                 if (in == null) {
                     continue;

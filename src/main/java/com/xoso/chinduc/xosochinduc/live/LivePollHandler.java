@@ -75,13 +75,17 @@ public class LivePollHandler implements RequestHandler<Map<String, Object>, Stri
 
         Map<PublishTask, PublishConfig.TimeWindow> publishWindows = new EnumMap<>(PublishTask.class);
         config.windows().forEach((k, w) -> publishWindows.put(k, new PublishConfig.TimeWindow(w.start(), w.end())));
+        String cfDistributionId = System.getenv("CF_DISTRIBUTION_ID");
         PublishConfig publishConfig = new PublishConfig(
                 config.bucket(),
                 config.outputDir(),
                 publishWindows,
                 config.shortCacheControl(),
                 config.longCacheControl(),
-                config.siteBaseUrl()
+                config.siteBaseUrl(),
+                10,                                                   // WINDOW_GRACE_MINUTES: mặc định như template
+                cfDistributionId == null || cfDistributionId.isBlank() ? null : cfDistributionId.trim(),
+                2                                                     // MINHNGOC_MAX_ATTEMPTS: mặc định như template
         );
         SitemapUpdater sitemap = config.siteBaseUrl() == null ? null
                 : new SitemapUpdater(s3, config.bucket(), config.siteBaseUrl(), config.shortCacheControl());

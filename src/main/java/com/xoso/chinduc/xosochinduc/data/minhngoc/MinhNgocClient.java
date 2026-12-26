@@ -32,14 +32,26 @@ public final class MinhNgocClient implements MinhNgocSource {
 
     private static final DateTimeFormatter DATE_PATH = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
+    /** Số lần thử mặc định cho một request (1 lần thử + 1 lần thử lại) — đủ để qua lỗi mạng thoáng qua mà không kéo dài Lambda. */
+    public static final int DEFAULT_MAX_ATTEMPTS = 2;
+    private static final long BASE_BACKOFF_MILLIS = 500;
+    private static final long MAX_BACKOFF_MILLIS = 3_000;
+
     private final RestClient http;
     private final String baseUrl;
+    private final int maxAttempts;
 
     public MinhNgocClient() {
         this(DEFAULT_BASE_URL, 15_000);
     }
 
     public MinhNgocClient(String baseUrl, int timeoutMillis) {
+        this(baseUrl, timeoutMillis, DEFAULT_MAX_ATTEMPTS);
+    }
+
+    /** @param maxAttempts tổng số lần thử mỗi request (>= 1); chỉ lỗi mạng/timeout, 429 và 5xx mới được thử lại */
+    public MinhNgocClient(String baseUrl, int timeoutMillis, int maxAttempts) {
+        this.maxAttempts = Math.max(1, maxAttempts);
         this.baseUrl = stripTrailingSlash(Objects.requireNonNull(baseUrl, "baseUrl"));
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(timeoutMillis);
@@ -89,9 +101,45 @@ public final class MinhNgocClient implements MinhNgocSource {
     }
 
     /**
-     * GET path và trả về body. Ném {@link MinhNgocClientException} khi lỗi HTTP hoặc mạng.
+     * GET path và trả về body. Lỗi tạm thời ({@link MinhNgocClientException#isRetryable()}) được thử lại với backoff ngắn,
+     * tôn trọng Retry-After (tối đa vài giây); lỗi còn lại ném ngay. Ném {@link MinhNgocClientException} khi hết lượt thử.
      */
     public String get(String path) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return getOnce(path);
+            } catch (MinhNgocClientException e) {
+                if (!e.isRetryable() || attempt >= maxAttempts) {
+                    throw e;
+                }
+                long delay = backoffMillis(e, attempt);
+                try {
+                    Thread.sleep(delay);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
+        }
+    }
+
+    /** Thời gian chờ trước lần thử lại: Retry-After (giây) nếu có, nếu không thì 500ms × 2^(lần-1); tối đa 3 giây. */
+    static long backoffMillis(MinhNgocClientException e, int attempt) {
+        long delay = BASE_BACKOFF_MILLIS << Math.min(attempt - 1, 4);
+        if (e.getCause() instanceof RestClientResponseException rre && rre.getResponseHeaders() != null) {
+            String retryAfter = rre.getResponseHeaders().getFirst("Retry-After");
+            if (retryAfter != null) {
+                try {
+                    delay = Math.max(delay, Long.parseLong(retryAfter.trim()) * 1_000L);
+                } catch (NumberFormatException ignored) {
+                    // Retry-After dạng ngày giờ HTTP: dùng backoff mặc định
+                }
+            }
+        }
+        return Math.min(delay, MAX_BACKOFF_MILLIS);
+    }
+
+    private String getOnce(String path) {
         try {
             ResponseEntity<String> response = http.get()
                     .uri(path)

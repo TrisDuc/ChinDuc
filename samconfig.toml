@@ -1,12 +1,13 @@
 version = 0.1
 
+# KHONG dua AdminPassword / AdminTokenSecret vao file nay (file nay thuong duoc commit). Truyen qua --parameter-overrides.
 [default.deploy.parameters]
 stack_name = "xoso-chinduc"
 resolve_s3 = true
 s3_prefix = "xoso-chinduc"
 confirm_changeset = true
 capabilities = "CAPABILITY_IAM"
-parameter_overrides = "SchedulesState=\"DISABLED\" PollMinutes=\"3\" WindowSouth=\"16:10-17:30\" WindowCentral=\"17:10-18:30\" WindowNorth=\"18:10-19:30\" CloudFrontPriceClass=\"PriceClass_200\""
+parameter_overrides = "SchedulesState=\"DISABLED\" PollMinutes=\"3\" WindowSouth=\"16:10-17:30\" WindowCentral=\"17:10-18:30\" WindowNorth=\"18:10-19:30\" CloudFrontPriceClass=\"PriceClass_200\" BackfillScheduleState=\"DISABLED\" BackfillMinDate=\"2025-01-01\" UseReservedConcurrency=\"false\" CleanUrls=\"false\""
 image_repositories = []
 
 [default.global.parameters]

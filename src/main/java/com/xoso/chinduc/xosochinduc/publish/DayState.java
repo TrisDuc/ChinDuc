@@ -166,6 +166,32 @@ public final class DayState {
         return changed;
     }
 
+    /**
+     * CHẾ ĐỘ SỬA (do người vận hành chủ động bật, xem {@link PublishService.RunOptions#repair()}): khác {@link #merge}, giá trị
+     * hợp lệ mà API trả về SẼ thay giá trị đã publish nếu hai giá trị khác nhau. Giá trị không hợp lệ/thiếu vẫn bị bỏ qua nên
+     * không bao giờ xóa hay làm hỏng dữ liệu đã có. Mỗi thay đổi được ghi WARN với giá trị cũ → mới để truy vết.
+     *
+     * @return danh sách giải được thêm hoặc bị thay, dạng "MN/Cà Mau/G8"
+     */
+    public List<String> repair(String region, String station, Map<String, List<String>> fromApi) {
+        boolean mienBac = "MB".equals(region);
+        List<String> changed = new ArrayList<>();
+        for (String code : PrizeCompleteness.codes(mienBac)) {
+            List<String> candidate = fromApi == null ? null : fromApi.get(code);
+            if (!PrizeCompleteness.isValidPrize(mienBac, code, candidate)) {
+                continue;
+            }
+            List<String> existing = prizes(region, station).get(code);
+            if (existing != null && existing.equals(candidate)) {
+                continue;
+            }
+            log.warn("REPAIR {}/{}/{} {}: {} → {}", region, station, code, date, existing, candidate);
+            put(live, region, station, code, candidate);
+            changed.add(region + "/" + station + "/" + code);
+        }
+        return changed;
+    }
+
     // ------------------------------------------------------------------ bảng các tuần trước
 
     public Map<String, List<String>> history(String region, String station, LocalDate day) {

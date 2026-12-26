@@ -18,7 +18,10 @@ public record PublishConfig(
         Map<PublishTask, TimeWindow> windows,
         String shortCacheControl,
         String longCacheControl,
-        String siteBaseUrl) {
+        String siteBaseUrl,
+        int windowGraceMinutes,
+        String cloudFrontDistributionId,
+        int apiMaxAttempts) {
 
     /** Khung giờ (giờ Việt Nam) mà tác vụ được phép chạy; ngoài khung giờ Lambda thoát ngay, không gọi API. */
     public record TimeWindow(LocalTime start, LocalTime end) {
@@ -34,6 +37,11 @@ public record PublishConfig(
 
         public boolean contains(LocalTime t) {
             return !t.isBefore(start) && !t.isAfter(end);
+        }
+
+        /** Số phút đã trôi qua kể từ khi khung giờ kết thúc; âm nếu {@code t} chưa tới lúc kết thúc. */
+        public long minutesAfterEnd(LocalTime t) {
+            return java.time.Duration.between(end, t).toMinutes();
         }
     }
 
@@ -51,8 +59,13 @@ public record PublishConfig(
                 Path.of(optional(env, "OUTPUT_DIR", "/tmp/site")),
                 windows,
                 optional(env, "CACHE_CONTROL_SHORT", "no-cache, max-age=0, must-revalidate"),
-                optional(env, "CACHE_CONTROL_LONG", "no-cache, max-age=0, must-revalidate"),
-                SiteUrls.normalizeBase(env.apply("SITE_BASE_URL")));     // tuỳ chọn: thiếu thì không canonical/sitemap/robots
+                // Trang theo ngày ĐÃ HOÀN TẤT không đổi nữa nên cho phép cache dài (CloudFront 1 ngày, trình duyệt 1 giờ).
+                // Nếu sửa kết quả sau đó (chế độ repair) thì CloudFront được invalidate nếu có CF_DISTRIBUTION_ID.
+                optional(env, "CACHE_CONTROL_LONG", "public, max-age=3600, s-maxage=86400"),
+                SiteUrls.normalizeBase(env.apply("SITE_BASE_URL")),     // tuỳ chọn: thiếu thì không canonical/sitemap/robots
+                intOptional(env, "WINDOW_GRACE_MINUTES", 10),
+                nullable(env, "CF_DISTRIBUTION_ID"),
+                intOptional(env, "MINHNGOC_MAX_ATTEMPTS", 2));
     }
 
     private static String required(Function<String, String> env, String name) {
@@ -61,6 +74,23 @@ public record PublishConfig(
             throw new IllegalStateException("Thiếu biến môi trường bắt buộc: " + name);
         }
         return v.trim();
+    }
+
+    private static int intOptional(Function<String, String> env, String name, int fallback) {
+        String v = env.apply(name);
+        if (v == null || v.isBlank()) {
+            return fallback;
+        }
+        try {
+            return Integer.parseInt(v.trim());
+        } catch (NumberFormatException e) {
+            throw new IllegalStateException("Biến môi trường " + name + " phải là số nguyên, nhận được: " + v);
+        }
+    }
+
+    private static String nullable(Function<String, String> env, String name) {
+        String v = env.apply(name);
+        return v == null || v.isBlank() ? null : v.trim();
     }
 
     private static String optional(Function<String, String> env, String name, String fallback) {

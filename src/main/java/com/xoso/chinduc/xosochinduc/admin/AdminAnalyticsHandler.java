@@ -42,7 +42,8 @@ import java.util.Map;
 public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>, Map<String, Object>> {
 
     private static final ObjectMapper JSON = new ObjectMapper();
-    private static final long TOKEN_TTL_SECONDS = 12 * 3600L;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(AdminAnalyticsHandler.class);
+    private static final long TOKEN_TTL_SECONDS = AdminAuth.TOKEN_TTL_SECONDS;
 
     private final CloudWatchLogsClient logs;
     private final CloudWatchClient cw;
@@ -51,7 +52,8 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
     private final String adminUsername;
     private final String adminPassword;
     private final String newsApiUrl;
-    private final byte[] hmacKey;
+    private final AdminAuth adminAuth;
+    private final LoginThrottle loginThrottle = new LoginThrottle();
 
     public AdminAnalyticsHandler() {
         this.logs = CloudWatchLogsClient.builder()
@@ -67,8 +69,7 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
         this.adminUsername = env("ADMIN_USERNAME", "admin");
         this.adminPassword = env("ADMIN_PASSWORD", "");
         this.newsApiUrl = env("NEWS_API_URL", "");
-        String secret = env("ADMIN_TOKEN_SECRET", this.adminPassword + "::xscd-admin-secret");
-        this.hmacKey = secret.getBytes(StandardCharsets.UTF_8);
+        this.adminAuth = AdminAuth.fromEnv();          // thiếu/yếu ADMIN_TOKEN_SECRET => lỗi ngay khi khởi động (không có khoá mặc định)
     }
 
     @Override
@@ -88,14 +89,21 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
                 if (Boolean.TRUE.equals(event.get("isBase64Encoded"))) {
                     bodyStr = new String(Base64.getDecoder().decode(bodyStr), StandardCharsets.UTF_8);
                 }
+                String clientIp = String.valueOf(http.getOrDefault("sourceIp", "unknown"));
+                long nowSeconds = Instant.now().getEpochSecond();
+                if (loginThrottle.isLocked(clientIp, nowSeconds)) {
+                    return response(429, Map.of("error", "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 15 phút."));
+                }
                 Map<String, Object> body = JSON.readValue(bodyStr, Map.class);
                 String user = body.get("username") != null ? body.get("username").toString().trim() : "";
                 String pwd = body.get("password") != null ? body.get("password").toString() : "";
                 boolean userOk = !adminUsername.isBlank() && constantTimeEquals(user, adminUsername);
                 boolean pwdOk = !adminPassword.isBlank() && constantTimeEquals(pwd, adminPassword);
                 if (!userOk || !pwdOk) {
+                    loginThrottle.recordFailure(clientIp, nowSeconds);
                     return response(401, Map.of("error", "Tên đăng nhập và mật khẩu không đúng"));
                 }
+                loginThrottle.recordSuccess(clientIp);
                 long exp = Instant.now().getEpochSecond() + TOKEN_TTL_SECONDS;
                 Map<String, Object> loginRes = new LinkedHashMap<>();
                 loginRes.put("token", signToken(exp));
@@ -121,8 +129,11 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
             String errLimitParam = qs != null && qs.get("errLimit") != null ? qs.get("errLimit").toString() : "30";
             int errLimit = "all".equalsIgnoreCase(errLimitParam) ? 10000 : Math.max(1, Math.min(10000, Integer.parseInt(errLimitParam)));
             return response(200, fetchAnalytics(range, fromParam, toParam, accessLimit, errLimit));
+        } catch (IllegalArgumentException | java.time.format.DateTimeParseException e) {
+            return response(400, Map.of("error", e.getMessage() != null ? e.getMessage() : "Yêu cầu không hợp lệ"));
         } catch (Exception e) {
-            return response(500, Map.of("error", e.getMessage() != null ? e.getMessage() : "Internal error"));
+            LOG.error("Lỗi AdminAnalyticsHandler", e);
+            return response(500, Map.of("error", "Lỗi máy chủ nội bộ"));     // không lộ chi tiết lỗi ra ngoài
         }
     }
 
@@ -299,27 +310,12 @@ public class AdminAnalyticsHandler implements RequestHandler<Map<String, Object>
                 .build();
     }
 
-    private String signToken(long exp) throws Exception {
-        String payload = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(("admin:" + exp).getBytes(StandardCharsets.UTF_8));
-        Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(hmacKey, "HmacSHA256"));
-        String sig = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
-        return payload + "." + sig;
+    private String signToken(long exp) {
+        return adminAuth.issue(exp);
     }
 
-    private boolean verifyToken(String token) throws Exception {
-        String[] parts = token.split("\\.");
-        if (parts.length != 2) return false;
-        Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(hmacKey, "HmacSHA256"));
-        String expected = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(mac.doFinal(parts[0].getBytes(StandardCharsets.UTF_8)));
-        if (!constantTimeEquals(expected, parts[1])) return false;
-        String payload = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
-        long exp = Long.parseLong(payload.split(":")[1]);
-        return Instant.now().getEpochSecond() < exp;
+    private boolean verifyToken(String token) {
+        return adminAuth.verify(token);
     }
 
     private static boolean constantTimeEquals(String a, String b) {

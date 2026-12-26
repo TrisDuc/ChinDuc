@@ -2,6 +2,7 @@ package com.xoso.chinduc.xosochinduc.news;
 
 import com.amazonaws.services.lambda.runtime.Context;
 import com.amazonaws.services.lambda.runtime.RequestHandler;
+import com.xoso.chinduc.xosochinduc.admin.AdminAuth;
 import com.xoso.chinduc.xosochinduc.publish.SitemapUpdater;
 import com.xoso.chinduc.xosochinduc.render.SiteUrls;
 import org.slf4j.Logger;
@@ -44,7 +45,6 @@ import java.util.UUID;
 /**
  * Lambda Function URL handler cho hệ thống Tin tức:
  * <ul>
- *   <li>Công khai (không cần đăng nhập): {@code GET/POST /api/news/reactions} (Like / Dislike bài viết).</li>
  *   <li>Admin (Bearer token từ {@code AdminAnalyticsHandler}): CRUD bài viết ({@code /api/admin/news}),
  *       tạo presigned URL upload ảnh S3 ({@code /api/admin/news/upload-url}), và render HTML tĩnh lên S3 + CloudFront.</li>
  * </ul>
@@ -67,7 +67,7 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
     private final String bucket;
     private final String distributionId;
     private final String baseUrl;
-    private final byte[] hmacKey;
+    private final AdminAuth adminAuth;
 
     public NewsApiHandler() {
         DynamoDbClient ddb = DynamoDbClient.builder()
@@ -86,9 +86,7 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
         this.bucket = env("SITE_BUCKET", "");
         this.distributionId = env("CF_DISTRIBUTION_ID", "");
         this.baseUrl = SiteUrls.normalizeBase(env("SITE_BASE_URL", "https://vesochinduc.com"));
-        String adminPassword = env("ADMIN_PASSWORD", "");
-        String secret = env("ADMIN_TOKEN_SECRET", adminPassword + "::xscd-admin-secret");
-        this.hmacKey = secret.getBytes(StandardCharsets.UTF_8);
+        this.adminAuth = AdminAuth.fromEnv();          // thiếu/yếu ADMIN_TOKEN_SECRET => lỗi ngay khi khởi động (không có khoá mặc định)
     }
 
     @Override
@@ -109,17 +107,6 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
 
             Map<String, Object> qs = (Map<String, Object>) event.getOrDefault("queryStringParameters", Map.of());
             String selfUrl = resolveSelfUrl(reqCtx);
-
-            // ---------------- Public Like / Dislike ----------------
-            if ("/api/news/reactions".equals(path)) {
-                if ("GET".equals(method)) {
-                    return handleGetReactions(qs);
-                }
-                if ("POST".equals(method)) {
-                    return handlePostReaction(readJsonBody(event));
-                }
-                return response(405, Map.of("error", "Method not allowed"));
-            }
 
             // ---------------- Admin Auth Required ----------------
             Map<String, Object> headers = (Map<String, Object>) event.getOrDefault("headers", Map.of());
@@ -147,61 +134,7 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
             return response(400, Map.of("error", e.getMessage()));
         } catch (Exception e) {
             log.error("Lỗi NewsApiHandler", e);
-            return response(500, Map.of("error", e.getMessage() != null ? e.getMessage() : "Internal error"));
-        }
-    }
-
-    // ==================== Public Reactions ====================
-
-    private Map<String, Object> handleGetReactions(Map<String, Object> qs) {
-        String slug = strParam(qs, "slug");
-        if (slug.isBlank()) {
-            return response(400, Map.of("error", "Thiếu slug bài viết"));
-        }
-        NewsArticle article = repo.findBySlug(slug);
-        if (article == null) {
-            return response(404, Map.of("error", "Không tìm thấy bài viết"));
-        }
-        return response(200, Map.of(
-                "slug", article.slug(),
-                "likes", article.likes(),
-                "dislikes", article.dislikes()
-        ));
-    }
-
-    private Map<String, Object> handlePostReaction(Map<String, Object> body) {
-        String slug = str(body, "slug");
-        String action = str(body, "action").toLowerCase(Locale.ROOT); // like | dislike | none
-        String prev = str(body, "prev").toLowerCase(Locale.ROOT);     // like | dislike | none | ""
-        if (slug.isBlank()) {
-            return response(400, Map.of("error", "Thiếu slug bài viết"));
-        }
-        if (!Set.of("like", "dislike", "none").contains(action)) {
-            return response(400, Map.of("error", "Hành động không hợp lệ"));
-        }
-        if (!Set.of("", "like", "dislike", "none").contains(prev)) {
-            prev = "";
-        }
-
-        int dLikes = 0;
-        int dDislikes = 0;
-        if ("like".equals(prev) && !"like".equals(action)) dLikes--;
-        if ("dislike".equals(prev) && !"dislike".equals(action)) dDislikes--;
-        if ("like".equals(action) && !"like".equals(prev)) dLikes++;
-        if ("dislike".equals(action) && !"dislike".equals(prev)) dDislikes++;
-
-        try {
-            long[] counts = repo.updateReactions(slug, dLikes, dDislikes);
-            if (counts == null) {
-                return response(404, Map.of("error", "Không tìm thấy bài viết"));
-            }
-            return response(200, Map.of(
-                    "slug", slug,
-                    "likes", counts[0],
-                    "dislikes", counts[1]
-            ));
-        } catch (ConditionalCheckFailedException e) {
-            return response(404, Map.of("error", "Không tìm thấy bài viết"));
+            return response(500, Map.of("error", "Lỗi máy chủ nội bộ"));       // không lộ chi tiết lỗi ra ngoài
         }
     }
 
@@ -242,7 +175,7 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
         String safeHtml = HtmlSanitizer.sanitize(str(body, "contentHtml"));
         String nowIso = Instant.now().toString();
 
-        NewsArticle article = new NewsArticle(slug, title, summary, coverUrl, safeHtml, nowIso, nowIso, 0L, 0L);
+        NewsArticle article = new NewsArticle(slug, title, summary, coverUrl, safeHtml, nowIso, nowIso);
         repo.save(article);
 
         publishStaticPages(article, false, selfUrl);
@@ -278,9 +211,7 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
                 coverUrl,
                 safeHtml,
                 existing.createdAt(),
-                nowIso,
-                existing.likes(),
-                existing.dislikes()
+                nowIso
         );
         repo.save(updated);
 
@@ -430,19 +361,8 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
         return JSON.readValue(bodyStr, Map.class);
     }
 
-    private boolean verifyToken(String token) throws Exception {
-        String[] parts = token.split("\\.");
-        if (parts.length != 2) return false;
-        Mac mac = Mac.getInstance("HmacSHA256");
-        mac.init(new SecretKeySpec(hmacKey, "HmacSHA256"));
-        String expected = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString(mac.doFinal(parts[0].getBytes(StandardCharsets.UTF_8)));
-        if (!MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), parts[1].getBytes(StandardCharsets.UTF_8))) {
-            return false;
-        }
-        String payload = new String(Base64.getUrlDecoder().decode(parts[0]), StandardCharsets.UTF_8);
-        long exp = Long.parseLong(payload.split(":")[1]);
-        return Instant.now().getEpochSecond() < exp;
+    private boolean verifyToken(String token) {
+        return adminAuth.verify(token);
     }
 
     private static String headerIgnoreCase(Map<String, Object> headers, String target) {

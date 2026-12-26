@@ -257,7 +257,7 @@
        Phần CSS riêng nằm trong styles.css (.pt[data-preset="customer-reference"]). */
     { id: 'customer-reference', name: 'Mẫu In hoa căn giữa',
       vars: { '--bw': '.25mm', '--ow': '0mm', '--hd-rule': '0mm', '--ft-rule': '0mm' },
-      o: { head: 'center', headDate: true, corner: 'GIẢI', labelNames: true, vert: ['Dò lại kết quả', 'Công Ty sau 17h'],
+      o: { head: 'center', headDate: true, corner: 'GIẢI', labelNames: true, vert: [],
         headh: 16, title: 4.8, sub: 3.6, date: 4.4, labw: -3, hdw: 1.1, dbw: 1.3, pad: .1 } }
   ];
 
@@ -695,15 +695,13 @@
       var cells = [];
       var lab = el('div', 'pt__c pt__lab' + alt + tier);
       lab.appendChild(el('span', 'pt__lab-t', useNames ? (LABEL_NAME[r.code] || r.code) : prizeLabel(r.code)));
-      if (d.multi && r.code === 'G4') {    // chữ dọc "Đổi số trúng tận nơi" + số điện thoại (nếu có trong thông tin đại lý)
+      if (d.multi && r.code === 'G4' && Array.isArray(o.vert) && o.vert.length > 0) {
         lab.classList.add('pt__lab--tall');
+
         var v = el('div', 'pt__vert');
-        if (o.vert) o.vert.forEach(function (tx) { v.appendChild(el('span', null, tx)); });   // chữ dọc cố định của mẫu theo ảnh khách
-        else {
-          v.appendChild(el('span', null, 'Đổi số trúng tận nơi'));
-          var ph = findPhone(lines.line2) || findPhone(lines.line1);
-          if (ph) v.appendChild(el('span', null, ph));
-        }
+        o.vert.forEach(function (tx) {
+          v.appendChild(el('span', null, tx));
+        });
         lab.appendChild(v);
       }
       cells.push(lab);

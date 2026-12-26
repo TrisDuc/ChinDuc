@@ -28,7 +28,6 @@
                     <p class="news-card__summary" th:if="${item.summary != null and !#strings.isEmpty(item.summary)}" th:text="${item.summary}">Mô tả ngắn</p>
                     <div class="news-card__meta">
                         <time th:text="${item.createdAtDisplay}">17/12/2026 09:00</time>
-                        <span>&#128077; <strong th:text="${item.likes}">0</strong></span>
                     </div>
                 </div>
             </a>

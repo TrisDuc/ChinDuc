@@ -58,6 +58,8 @@ public class MinhNgocResultProvider implements LotteryResultProvider {
     private final Map<String, Map<String, List<String>>> cache = new HashMap<>();
     private int httpRequests;
     private int cacheHits;
+    /** Số request lỗi thật sự (mạng/timeout/5xx/429/lỗi parse; 404 không tính) — để phân biệt "API hỏng" với "chưa có kết quả". */
+    private int errorCount;
 
     public MinhNgocResultProvider() {
         this(new MinhNgocClient());
@@ -99,6 +101,11 @@ public class MinhNgocResultProvider implements LotteryResultProvider {
     /** Số request thực sự gửi tới Minh Ngọc (kể cả request lỗi) kể từ khi tạo provider. */
     public int getRequestCount() {
         return httpRequests;
+    }
+
+    /** Số request lỗi kể từ khi tạo provider (xem {@link #errorCount}). 0 nghĩa là mọi request đều trả lời được. */
+    public int getErrorCount() {
+        return errorCount;
     }
 
     /** Số lần một lời gọi được trả lời từ cache (không tốn request). */
@@ -280,10 +287,14 @@ public class MinhNgocResultProvider implements LotteryResultProvider {
             }
             return parsed.prizes();
         } catch (MinhNgocClientException e) {
+            if (e.getStatusCode() != 404) {
+                errorCount++;
+            }
             log.error("{} {} [{}]: HTTP status={} endpoint={} — {}",
                     region, label, date, e.getStatusCode(), endpoint, e.getMessage());
             return Map.of();
         } catch (RuntimeException e) {
+            errorCount++;
             log.error("{} {} [{}]: lỗi parse endpoint={} — {}", region, label, date, endpoint, e.getMessage(), e);
             return Map.of();
         }
