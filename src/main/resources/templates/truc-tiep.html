@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<!--/*
+  Trang Trực tiếp xổ số trong ngày — xuất ra truc-tiep/index.html (basePath = "../").
+  Không dùng link URL expression của Thymeleaf (render tĩnh bằng Context thuần): mọi liên kết = ${basePath} + '...'.
+  Mọi CSS/JS nội bộ đi qua ~{fragments/layout :: asset('...')} để AssetVersion tự gắn ?v=<hash>.
+*/-->
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <th:block th:replace="~{fragments/layout :: htmlHead(|Trực tiếp xổ số 3 miền hôm nay – Xổ Số Chín Đức|, |Tường thuật trực tiếp kết quả xổ số Miền Nam (16:15), Miền Trung (17:15), Miền Bắc (18:15) từng giải theo thời gian thực, tự động cập nhật, dò vé trực tiếp và in vé dò.|)}"></th:block>
+    <th:block th:replace="~{fragments/layout :: asset('css/live.css')}"></th:block>
+    <th:block th:replace="~{fragments/layout :: asset('js/live.js')}"></th:block>
+</head>
+<body class="page-live">
+<a class="skip-link" href="#main">Bỏ qua điều hướng</a>
+<header th:replace="~{fragments/layout :: siteHeader('LIVE')}"></header>
+
+<main id="main" class="container page live-room"
+      data-live-app
+      th:data-base-path="${basePath} ?: '../'"
+      th:data-default-date="${drawDateIso}"
+      th:data-default-weekday="${weekdayDisplay}">
+
+    <div th:replace="~{fragments/layout :: demoBanner()}"></div>
+
+    <!--/* Dữ liệu lịch quay 7 ngày của 3 miền + mã đài (ẩn, dùng cho JS để dựng đúng khung bảng ngay cả trước khi JSON live về). */-->
+    <ul hidden aria-hidden="true" data-live-schedule th:if="${schedule != null}">
+        <li th:each="s : ${schedule}"
+            th:data-dow="${s.dow}"
+            th:data-weekday="${s.weekday}"
+            th:data-mb="${s.mb}"
+            th:data-mt="${s.mt != null} ? ${#strings.listJoin(s.mt, '|')} : ''"
+            th:data-mn="${s.mn != null} ? ${#strings.listJoin(s.mn, '|')} : ''"></li>
+    </ul>
+    <ul hidden aria-hidden="true" data-live-codes th:if="${stationCodes != null}">
+        <li th:each="entry : ${stationCodes.entrySet()}"
+            th:data-name="${entry.key}"
+            th:data-code="${entry.value}"></li>
+    </ul>
+
+    <!--/* Cảnh báo đỏ cố định khi có đính chính số SAU thời điểm người dùng đã bấm In vé dò */-->
+    <div class="live-reprint-alert" data-live-print-alert role="alert" hidden>
+        <div class="live-reprint-alert__body">
+            <strong>⚠ Có kết quả vừa điều chỉnh sau khi bạn in vé dò — vui lòng hủy bản cũ và in lại!</strong>
+            <span class="live-reprint-alert__detail" data-live-print-alert-detail></span>
+        </div>
+        <button type="button" class="live-reprint-alert__btn" data-live-reprint-dismiss>Đã hiểu</button>
+    </div>
+
+    <!--/* Banner riêng chỉ hiện khi mở ?demoLive=1 */-->
+    <div class="live-demo-bar" data-live-demo-bar hidden>
+        <span class="live-demo-bar__tag">MÔ PHỎNG LIVE</span>
+        <span class="live-demo-bar__text" data-live-demo-status>Đang chạy mô phỏng quay số trực tiếp (có tình huống đính chính số)</span>
+        <button type="button" class="live-demo-bar__btn" data-live-demo-restart>Quay lại từ đầu</button>
+    </div>
+
+    <!--/* Đầu trang + Tab chọn 3 miền */-->
+    <section class="live-head" aria-labelledby="live-page-title">
+        <div class="live-head__top">
+            <h1 class="page-head__title" id="live-page-title">Trực tiếp xổ số hôm nay</h1>
+            <p class="live-head__clock" data-live-clock>
+                <span th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Bảy, 26/12/2026</span>
+            </p>
+        </div>
+
+        <div class="live-tabs" role="tablist" aria-label="Chọn miền tường thuật trực tiếp" data-live-tabs>
+            <button type="button" role="tab" class="live-tab is-active" data-live-tab="MN" aria-selected="true">
+                <span class="live-dot live-dot--wait" data-tab-dot="MN" aria-hidden="true"></span>
+                <span class="live-tab__label">Miền Nam</span>
+                <span class="live-tab__time">16:15</span>
+            </button>
+            <button type="button" role="tab" class="live-tab" data-live-tab="MT" aria-selected="false">
+                <span class="live-dot live-dot--wait" data-tab-dot="MT" aria-hidden="true"></span>
+                <span class="live-tab__label">Miền Trung</span>
+                <span class="live-tab__time">17:15</span>
+            </button>
+            <button type="button" role="tab" class="live-tab" data-live-tab="MB" aria-selected="false">
+                <span class="live-dot live-dot--wait" data-tab-dot="MB" aria-hidden="true"></span>
+                <span class="live-tab__label">Miền Bắc</span>
+                <span class="live-tab__time">18:15</span>
+            </button>
+        </div>
+    </section>
+
+    <!--/* Dải trạng thái 4 pha + Thanh tiến độ dạng dãy ô vuông */-->
+    <section class="live-status" data-live-status data-phase="WAITING" aria-live="polite">
+        <div class="live-status__main">
+            <p class="live-status__msg" data-live-status-msg>
+                Đang chuẩn bị bảng tường thuật trực tiếp...
+            </p>
+            <p class="live-status__meta" data-live-status-meta></p>
+        </div>
+        <div class="live-progress" data-live-progress>
+            <div class="live-progress__head">
+                <span class="live-progress__label">Tiến độ mở thưởng</span>
+                <strong class="live-progress__count" data-live-count>0 / 54 lô</strong>
+            </div>
+            <div class="live-blocks" data-live-blocks role="progressbar" aria-valuemin="0" aria-valuemax="54" aria-valuenow="0" aria-label="Tiến độ các lô đã quay"></div>
+        </div>
+    </section>
+
+    <!--/* Thông báo chờ giờ quay + danh sách đài hôm nay (có sẵn HTML tĩnh cho SEO & 22h ngoài giờ quay) */-->
+    <section class="live-waiting-card" data-live-waiting-card>
+        <div class="live-countdown" data-live-countdown-box>
+            <span class="live-countdown__label" data-live-countdown-label>Đếm ngược tới giờ mở thưởng</span>
+            <strong class="live-countdown__time" data-live-countdown>--:--:--</strong>
+        </div>
+        <div class="live-waiting-stations">
+            <p class="live-waiting-stations__title" data-live-waiting-title>Các đài mở thưởng hôm nay:</p>
+            <ul class="live-waiting-stations__list" data-live-waiting-list>
+                <th:block th:if="${todaySchedule != null}">
+                    <li th:each="st : ${todaySchedule.mn}" th:text="${st}">TP.HCM</li>
+                </th:block>
+            </ul>
+        </div>
+    </section>
+
+    <!--/* Thẻ bảng kết quả trực tiếp (tương thích hoàn toàn với print.js qua .rcard, table.rt, .rcard__sub, [data-print]) */-->
+    <article class="rcard live-card" data-live-card data-region="MN" data-name="Miền Nam">
+        <header class="rcard__head">
+            <div class="rcard__heading">
+                <h2 class="rcard__title" data-live-card-title>Trực tiếp Xổ số Miền Nam</h2>
+                <p class="rcard__sub" data-live-card-sub th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Bảy, 26/12/2026</p>
+            </div>
+            <div class="rcard__state">
+                <span class="status-pill status-pill--pending" data-live-pill>Đang chờ</span>
+                <p class="rcard__updated" data-live-updated>Chưa có cập nhật</p>
+            </div>
+        </header>
+
+        <div class="rcard__tools live-tools">
+            <div class="live-tools__left">
+                <button type="button" class="live-sound-btn" data-live-sound aria-pressed="false" title="Bật hoặc tắt âm thanh khi có giải mới">
+                    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
+                        <path d="M11 5 6 9H2v6h4l5 4V5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+                        <path class="live-sound-btn__waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                        <path class="live-sound-btn__mute" d="m22 9-6 6M16 9l6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                    <span data-live-sound-label>Âm thanh: Tắt</span>
+                </button>
+            </div>
+
+            <div class="rcard__tools-actions">
+                <div class="seg" role="group" aria-label="Số chữ số hiển thị">
+                    <button type="button" class="seg__btn is-on" data-live-view="0" aria-pressed="true">Đầy đủ</button>
+                    <button type="button" class="seg__btn" data-live-view="2" aria-pressed="false">2 số cuối</button>
+                    <button type="button" class="seg__btn" data-live-view="3" aria-pressed="false">3 số cuối</button>
+                </div>
+                <button type="button" class="btn-print" data-print data-live-print aria-haspopup="dialog">
+                    <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M5.5 7V3h9v4M5.5 14H3.5v-5.5h13V14h-2M5.5 11.5h9V17h-9z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/></svg>
+                    In vé dò
+                </button>
+            </div>
+        </div>
+
+        <p class="live-print-hint" data-live-print-hint role="status" hidden></p>
+
+        <!--/* Bảng kết quả: JS dựng skeleton 1 lần khi đổi miền, sau đó chỉ vá DOM cục bộ từng slot */-->
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Bảng kết quả xổ số trực tiếp" data-live-table-wrap>
+            <noscript>
+                <p class="empty">Trang trực tiếp cần bật JavaScript để nhận kết quả tự động. Bạn vẫn có thể xem các bảng kết quả tĩnh ở mục Miền Nam / Miền Trung / Miền Bắc.</p>
+            </noscript>
+        </div>
+
+        <!--/* Danh sách đính chính gần nhất (chỉ hiện khi có >= 1 đính chính) */-->
+        <div class="live-corrections" data-live-corrections hidden>
+            <h3 class="live-corrections__title">Lịch sử đính chính trong phiên quay</h3>
+            <ul class="live-corrections__list" data-live-corrections-list></ul>
+        </div>
+
+        <!--/* Bảng Loto đầu–đuôi trực tiếp (cập nhật real-time, giữ nguyên trạng thái mở/đóng) */-->
+        <details class="loto" data-live-loto>
+            <summary>Bảng loto đầu – đuôi trực tiếp</summary>
+            <div class="loto__body" data-live-loto-body>
+                <p class="muted">Bảng loto sẽ tự cập nhật ngay khi có giải đầu tiên.</p>
+            </div>
+        </details>
+    </article>
+
+    <!--/* Tiện ích Dò vé trực tiếp (Live Ticket Watch) */-->
+    <section class="live-watch" aria-labelledby="live-watch-title" data-live-watch>
+        <header class="live-watch__head">
+            <h2 class="live-watch__title" id="live-watch-title">
+                <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m21 21-4.35-4.35" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+                Dò vé trực tiếp (tự báo khi trúng)
+            </h2>
+            <p class="live-watch__sub">Nhập sẵn các tờ vé của bạn — hệ thống tự đối chiếu mỗi khi ra giải mới (lưu trên trình duyệt này).</p>
+        </header>
+        <div class="live-watch__body">
+            <form class="live-watch__form" data-watch-form novalidate="novalidate">
+                <div class="field">
+                    <label for="watch-station">Đài</label>
+                    <select id="watch-station" name="station" data-watch-station></select>
+                </div>
+                <div class="field">
+                    <label for="watch-number">Số vé (5 hoặc 6 chữ số)</label>
+                    <input id="watch-number" name="number" type="text" inputmode="numeric" autocomplete="off"
+                           pattern="[0-9]*" maxlength="6" placeholder="VD: 123456" data-watch-number/>
+                </div>
+                <button type="submit" class="btn">Thêm vé theo dõi</button>
+            </form>
+            <p class="live-watch__err" data-watch-err role="alert" hidden></p>
+            <ul class="live-watch__list" data-watch-list></ul>
+        </div>
+    </section>
+
+    <!--/* Lịch mở thưởng trong ngày của cả 3 miền (tĩnh, có ích suốt 22 tiếng ngoài giờ quay & SEO) */-->
+    <section class="panel live-schedule-panel" aria-labelledby="live-today-sched-title" th:if="${todaySchedule != null}">
+        <h2 class="panel__title" id="live-today-sched-title" th:text="|Lịch mở thưởng hôm nay (${weekdayDisplay}, ${drawDateDisplay})|">Lịch mở thưởng hôm nay</h2>
+        <dl class="today-strip">
+            <div class="today-chip">
+                <dt class="today-chip__region">Miền Nam · 16:15</dt>
+                <dd class="today-chip__stations" th:text="${#strings.listJoin(todaySchedule.mn, ', ')}">TP.HCM, Long An, Bình Phước, Hậu Giang</dd>
+            </div>
+            <div class="today-chip">
+                <dt class="today-chip__region">Miền Trung · 17:15</dt>
+                <dd class="today-chip__stations" th:text="${#strings.listJoin(todaySchedule.mt, ', ')}">Đà Nẵng, Quảng Ngãi, Đắk Nông</dd>
+            </div>
+            <div class="today-chip">
+                <dt class="today-chip__region">Miền Bắc · 18:15</dt>
+                <dd class="today-chip__stations" th:text="${todaySchedule.mb}">Nam Định</dd>
+            </div>
+        </dl>
+    </section>
+
+    <!--/* Miễn trừ trách nhiệm pháp lý */-->
+    <aside class="live-disclaimer" role="note" aria-label="Lưu ý pháp lý">
+        <p>
+            <strong>Lưu ý pháp lý:</strong> Kết quả tường thuật trực tiếp trên Xổ Số Chín Đức được tổng hợp tự động nhằm mục đích tra cứu nhanh và <strong>chỉ mang tính tham khảo</strong>.
+            Trong quá trình mở thưởng, một số ô số có thể được đính chính trước khi chốt sổ. Mọi căn cứ trả thưởng hợp pháp đều dựa trên <strong>Biên bản xác nhận kết quả chính thức của Hội đồng Giám sát Xổ số Kiến thiết các tỉnh/thành phố</strong>.
+        </p>
+    </aside>
+</main>
+
+<footer th:replace="~{fragments/layout :: siteFooter()}"></footer>
+</body>
+</html>

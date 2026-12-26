@@ -27,6 +27,13 @@
 
     <div th:replace="~{fragments/layout :: demoBanner()}"></div>
 
+    <!--/* Dải thông báo live siêu nhẹ: 0 request mạng, app.js tự kiểm tra giờ VN (16:10-16:45 MN, 17:10-17:45 MT, 18:10-18:45 MB) để hiện/ẩn. */-->
+    <aside class="live-strip" data-live-strip th:data-live-href="(${basePath} ?: '') + 'truc-tiep/index.html'" role="region" aria-label="Thông báo đang quay trực tiếp" hidden>
+        <span class="live-strip__dot" aria-hidden="true"></span>
+        <span class="live-strip__text" data-live-strip-text>Đang tường thuật trực tiếp xổ số hôm nay</span>
+        <a class="live-strip__cta" data-live-strip-link th:href="(${basePath} ?: '') + 'truc-tiep/index.html'" href="truc-tiep/index.html">Xem trực tiếp ›</a>
+    </aside>
+
     <section class="page-head" aria-labelledby="home-title">
         <h1 class="page-head__title" id="home-title">Kết quả xổ số ba miền</h1>
         <p class="page-head__date">

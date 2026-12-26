@@ -9,7 +9,9 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Trạng thái ĐÃ PUBLISH của một ngày mở thưởng, theo cấu trúc  Miền → Đài → Giải → các dãy số.
@@ -40,6 +42,8 @@ public final class DayState {
     private final Map<String, Map<String, Map<String, List<String>>>> live = new TreeMap<>();
     /** "miền|đài|yyyy-MM-dd" → giải → số (các ngày trước, chỉ lưu khi đã đủ giải). */
     private final Map<String, Map<String, List<String>>> history = new TreeMap<>();
+    /** Các miền đã chốt sổ FINALIZED (khóa cứng bất biến, không cho đính chính thêm). */
+    private final Set<String> finalizedRegions = new TreeSet<>();
 
     public DayState(LocalDate date) {
         this.date = date;
@@ -64,7 +68,20 @@ public final class DayState {
         live.forEach((region, stations) -> stations.forEach((station, prizes) ->
                 prizes.forEach((code, nums) -> c.put(c.live, region, station, code, nums))));
         history.forEach((k, prizes) -> c.history.put(k, deepCopy(prizes)));
+        c.finalizedRegions.addAll(finalizedRegions);
         return c;
+    }
+
+    /** Miền đã chốt sổ (FINALIZED) — khóa cứng không cho phép đính chính nữa. */
+    public boolean isRegionFinalized(String region) {
+        return region != null && finalizedRegions.contains(region.toUpperCase());
+    }
+
+    /** Đánh dấu miền đã chốt sổ (FINALIZED). */
+    public void markRegionFinalized(String region) {
+        if (region != null && !region.isBlank()) {
+            finalizedRegions.add(region.toUpperCase());
+        }
     }
 
     // ------------------------------------------------------------------ đọc
@@ -102,19 +119,24 @@ public final class DayState {
     // ------------------------------------------------------------------ gộp dữ liệu API vào trạng thái
 
     /**
-     * Gộp các giải API vừa trả về cho một đài. Quy tắc bảo vệ dữ liệu:
-     * <ul>
-     *   <li>chỉ nhận giải HỢP LỆ (đủ số lượng, đúng độ dài, toàn chữ số); giải null/rỗng/thiếu/sai định dạng bị bỏ qua;</li>
-     *   <li>giải ĐÃ publish không bao giờ bị ghi đè hay xóa — kể cả khi API trả thiếu, rỗng hoặc một giá trị hợp lệ khác
-     *       (trường hợp khác giá trị được ghi cảnh báo để kiểm tra thủ công);</li>
-     *   <li>chỉ các giải thực sự MỚI được thêm vào.</li>
-     * </ul>
+     * Gộp các giải API vừa trả về cho một đài. Trước khi miền chuyển sang {@code FINALIZED},
+     * cho phép đính chính nếu nguồn trả về giá trị hợp lệ mới khác giá trị cũ. Khi miền đã
+     * {@code FINALIZED}, kết quả bị khóa cứng (immutable).
      *
-     * @return danh sách giải mới được thêm, dạng "MN/Cà Mau/G8"; rỗng nếu không có gì thay đổi
+     * @return danh sách giải mới hoặc vừa đính chính, dạng "MN/Cà Mau/G8"; rỗng nếu không có gì thay đổi
      */
     public List<String> merge(String region, String station, Map<String, List<String>> fromApi) {
+        return merge(region, station, fromApi, !isRegionFinalized(region));
+    }
+
+    /**
+     * Gộp các giải cho một đài với tùy chọn cho phép đính chính ({@code allowCorrection}).
+     * Nếu miền đã {@link #isRegionFinalized(String)}, luôn khóa cứng bất kể {@code allowCorrection}.
+     */
+    public List<String> merge(String region, String station, Map<String, List<String>> fromApi, boolean allowCorrection) {
         boolean mienBac = "MB".equals(region);
-        List<String> added = new ArrayList<>();
+        boolean canOverride = allowCorrection && !isRegionFinalized(region);
+        List<String> changed = new ArrayList<>();
         Map<String, List<String>> published = prizes(region, station);
         for (String code : PrizeCompleteness.codes(mienBac)) {
             List<String> candidate = fromApi == null ? null : fromApi.get(code);
@@ -122,19 +144,26 @@ public final class DayState {
             List<String> existing = published.get(code);
             if (existing != null) {
                 if (valid && !existing.equals(candidate)) {
-                    log.warn("{}/{}/{} {}: API trả giá trị hợp lệ khác giá trị đã publish ({} → {}) — giữ nguyên giá trị đã publish.",
-                            region, station, code, date, existing, candidate);
+                    if (canOverride) {
+                        log.warn("{}/{}/{} {}: đính chính giải trước FINALIZED ({} → {}).",
+                                region, station, code, date, existing, candidate);
+                        put(live, region, station, code, candidate);
+                        changed.add(region + "/" + station + "/" + code);
+                    } else {
+                        log.warn("{}/{}/{} {}: miền đã khóa FINALIZED, bỏ qua thay đổi ({} → {}).",
+                                region, station, code, date, existing, candidate);
+                    }
                 }
                 continue;
             }
             if (valid) {
                 put(live, region, station, code, candidate);
-                added.add(region + "/" + station + "/" + code);
+                changed.add(region + "/" + station + "/" + code);
             } else if (candidate != null && !candidate.isEmpty()) {
                 log.info("{}/{}/{} {}: bỏ qua giá trị chưa hợp lệ {}", region, station, code, date, abbreviate(candidate));
             }
         }
-        return added;
+        return changed;
     }
 
     // ------------------------------------------------------------------ bảng các tuần trước
@@ -169,6 +198,9 @@ public final class DayState {
         history.forEach((key, prizes) -> prizes.forEach((code, nums) ->
                 sb.append("H|").append(key).append('|').append(code).append('=')
                         .append(String.join(",", nums)).append('\n')));
+        for (String region : finalizedRegions) {
+            sb.append("F|").append(region).append("=true\n");
+        }
         return sb.toString();
     }
 
@@ -198,6 +230,11 @@ public final class DayState {
                 String[] kv = p[3].split("=", 2);
                 state.history.computeIfAbsent(p[0] + "|" + p[1] + "|" + p[2], k -> new TreeMap<>())
                         .put(kv[0], split(kv[1]));
+            } else if (line.startsWith("F|")) {
+                String[] kv = line.substring(2).split("=", 2);
+                if (kv.length == 2 && "true".equalsIgnoreCase(kv[1].trim())) {
+                    state.markRegionFinalized(kv[0].trim());
+                }
             }
         }
         return state;

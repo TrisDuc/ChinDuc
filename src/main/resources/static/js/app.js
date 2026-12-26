@@ -228,6 +228,51 @@
 
   var cards = $$('.rcard[data-region]');
 
+  /* ---------- Dải thông báo đang quay trực tiếp trên trang chủ (0 request mạng) ----------
+     Kiểm tra giờ Asia/Ho_Chi_Minh thuần trên trình duyệt: 16:10-16:45 (MN), 17:10-17:45 (MT), 18:10-18:45 (MB). */
+  (function () {
+    var liveStrip = $('[data-live-strip]');
+    if (!liveStrip) return;
+    var textEl = $('[data-live-strip-text]', liveStrip);
+    var linkEl = $('[data-live-strip-link]', liveStrip);
+    var baseHref = liveStrip.getAttribute('data-live-href') || 'truc-tiep/index.html';
+
+    function vnMinutesOfDay() {
+      var now = new Date();
+      try {
+        var parts = {};
+        new Intl.DateTimeFormat('en-GB', {
+          timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', hour12: false
+        }).formatToParts(now).forEach(function (p) { parts[p.type] = p.value; });
+        var h = parseInt(parts.hour, 10);
+        if (h === 24) h = 0;
+        return h * 60 + parseInt(parts.minute, 10);
+      } catch (e) {
+        var vn = new Date(now.getTime() + now.getTimezoneOffset() * 60000 + 7 * 3600000);
+        return vn.getHours() * 60 + vn.getMinutes();
+      }
+    }
+
+    function checkLiveWindow() {
+      var m = vnMinutesOfDay();
+      var active = null;
+      if (m >= 16 * 60 + 10 && m <= 16 * 60 + 45) active = { code: 'MN', label: 'Xổ số Miền Nam (16:15)' };
+      else if (m >= 17 * 60 + 10 && m <= 17 * 60 + 45) active = { code: 'MT', label: 'Xổ số Miền Trung (17:15)' };
+      else if (m >= 18 * 60 + 10 && m <= 18 * 60 + 45) active = { code: 'MB', label: 'Xổ số Miền Bắc (18:15)' };
+
+      if (!active) {
+        liveStrip.hidden = true;
+        return;
+      }
+      if (textEl) textEl.textContent = 'Đang tường thuật trực tiếp ' + active.label + ' — cập nhật từng giải theo thời gian thực!';
+      if (linkEl) linkEl.setAttribute('href', baseHref + '?region=' + active.code);
+      liveStrip.hidden = false;
+    }
+
+    checkLiveWindow();
+    setInterval(checkLiveWindow, 30000);
+  })();
+
   /* ---------- Mở các điều khiển cần JS ---------- */
   $$('[data-tools], [data-loto], [data-check]').forEach(function (n) { n.hidden = false; });
   if ($('[data-check]')) $$('[data-check-link]').forEach(function (n) { n.hidden = false; });

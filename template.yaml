@@ -136,6 +136,25 @@ Resources:
                 AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
 
   # ---------------------------------------------------------------- CloudFront
+  LiveJsonCachePolicy:
+    Type: AWS::CloudFront::CachePolicy
+    Properties:
+      CachePolicyConfig:
+        Name: !Sub '${AWS::StackName}-live-json'
+        Comment: Cache policy ngan cho /live/*.json (ton trong Cache-Control tu S3 origin, khong phan manh query string)
+        MinTTL: 0
+        DefaultTTL: 0
+        MaxTTL: 60
+        ParametersInCacheKeyAndForwardedToOrigin:
+          EnableAcceptEncodingGzip: true
+          EnableAcceptEncodingBrotli: true
+          CookiesConfig:
+            CookieBehavior: none
+          HeadersConfig:
+            HeaderBehavior: none
+          QueryStringsConfig:
+            QueryStringBehavior: none
+
   SiteDistribution:
     Type: AWS::CloudFront::Distribution
     Properties:
@@ -152,6 +171,14 @@ Resources:
             OriginAccessControlId: !GetAtt SiteOriginAccessControl.Id
             S3OriginConfig:
               OriginAccessIdentity: ''
+        CacheBehaviors:
+          - PathPattern: live/*
+            TargetOriginId: site-s3
+            ViewerProtocolPolicy: redirect-to-https
+            AllowedMethods: [GET, HEAD]
+            CachedMethods: [GET, HEAD]
+            Compress: true
+            CachePolicyId: !Ref LiveJsonCachePolicy
         DefaultCacheBehavior:
           TargetOriginId: site-s3
           ViewerProtocolPolicy: redirect-to-https
@@ -237,6 +264,74 @@ Resources:
           Type: ScheduleV2
           Properties:
             ScheduleExpression: !Sub 'cron(2/${PollMinutes} 18-19 * * ? *)'
+            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+            State: !Ref SchedulesState
+            Input: '{"type":"NORTH"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+
+  # ---------------------------------------------------------------- Lambda Truc Tiep (/live/{mn|mt|mb}.json)
+  LivePollFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-live-poll'
+      Description: Tuong thuat truc tiep ket qua xo so (poll 6s/nhip, multi-source, 4-phase, dong bo DayState)
+      CodeUri: target/xosochinduc-lambda.zip
+      Handler: com.xoso.chinduc.xosochinduc.live.LivePollHandler::handleRequest
+      Runtime: java21
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 75
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          SITE_BUCKET: !Ref SiteBucket
+          LIVE_WINDOW_SOUTH: '16:12-16:50'
+          LIVE_WINDOW_CENTRAL: '17:12-17:50'
+          LIVE_WINDOW_NORTH: '18:12-18:50'
+          LIVE_POLL_INTERVAL_SECONDS: '6'
+          LIVE_MAX_RUN_SECONDS: '52'
+          LIVE_VERIFY_GRACE_SECONDS: '180'
+          LIVE_SECONDARY_SOURCE_URL: ''
+          CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
+          CACHE_CONTROL_LONG: 'no-cache, max-age=0, must-revalidate'
+          SITE_BASE_URL: 'https://vesochinduc.com'
+      Policies:
+        - Statement:
+            - Sid: LiveReadWriteSiteAndState
+              Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/*'
+            - Sid: LiveListBucket
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+      Events:
+        LiveSouthSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: 'cron(0/1 16 * * ? *)'
+            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+            State: !Ref SchedulesState
+            Input: '{"type":"SOUTH"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+        LiveCentralSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: 'cron(0/1 17 * * ? *)'
+            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+            State: !Ref SchedulesState
+            Input: '{"type":"CENTRAL"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+        LiveNorthSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: 'cron(0/1 18 * * ? *)'
             ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
             State: !Ref SchedulesState
             Input: '{"type":"NORTH"}'
@@ -405,6 +500,8 @@ Outputs:
     Value: !Ref SiteDistribution
   PublishFunctionName:
     Value: !Ref PublishFunction
+  LivePollFunctionName:
+    Value: !Ref LivePollFunction
   AdminApiUrl:
     Description: Lambda Function URL cho trang /admin_chinduc/
     Value: !GetAtt AdminAnalyticsFunctionUrl.FunctionUrl

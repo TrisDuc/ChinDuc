@@ -212,6 +212,7 @@ public class StaticSiteMinhNgocGenerator {
 
         renderDay(cal, date, common, scope);
         if (scope == Scope.ALL) {
+            renderLivePage(common, date);
             renderNotFound(common);
             renderPrintSettings(common, date);
             renderInfoPages(common);
@@ -1022,11 +1023,12 @@ public class StaticSiteMinhNgocGenerator {
         return view;
     }
 
-    /** Lịch mở thưởng 7 ngày: [{weekday, today, mb, mt[], mn[], dt[]}], Thứ Hai … Chủ Nhật. */
+    /** Lịch mở thưởng 7 ngày: [{dow, weekday, today, mb, mt[], mn[], dt[]}], Thứ Hai … Chủ Nhật. */
     private List<Map<String, Object>> scheduleRows(DayOfWeek today) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (DayOfWeek d : DayOfWeek.values()) {
             Map<String, Object> row = new HashMap<>();
+            row.put("dow", d.getValue());
             row.put("weekday", weekdayName(d));
             row.put("today", d == today);
             row.put("mb", MB_ISSUER[d.getValue() - 1]);
@@ -1051,6 +1053,33 @@ public class StaticSiteMinhNgocGenerator {
         if (latestPath != null) {
             renderAndWrite(template, vars, basePathOf(latestPath), outputDir.resolve(latestPath));
         }
+    }
+
+    /** Đường dẫn trang Trực tiếp xổ số (basePath = "../"): chỉ sinh ở Scope.ALL. */
+    private static final String LIVE_PAGE_PATH = "truc-tiep/index.html";
+
+    /**
+     * Trang "Trực tiếp xổ số trong ngày" (template truc-tiep → truc-tiep/index.html).
+     * Mang sẵn lịch 7 ngày ({@code schedule}), danh sách đài hôm nay ({@code todaySchedule}) và bảng mã đài
+     * ({@code stationCodes}) để trang hữu ích suốt 22 tiếng ngoài giờ quay & tối ưu SEO.
+     */
+    private void renderLivePage(Map<String, Object> common, LocalDate date) throws IOException {
+        Map<String, Object> vars = pageVars(common, date);
+        List<Map<String, Object>> sched = scheduleRows(date.getDayOfWeek());
+        vars.put("schedule", sched);
+        vars.put("todaySchedule", sched.get(date.getDayOfWeek().getValue() - 1));
+
+        Map<String, String> stationCodes = new LinkedHashMap<>();
+        for (Region r : Region.values()) {
+            for (String st : SiteCalendar.allStations(r)) {
+                String code = StationCatalog.code(st);
+                if (code != null) {
+                    stationCodes.put(st, code);
+                }
+            }
+        }
+        vars.put("stationCodes", stationCodes);
+        renderAndWrite("truc-tiep", vars, basePathOf(LIVE_PAGE_PATH), outputDir.resolve(LIVE_PAGE_PATH));
     }
 
     /** Đường dẫn trang Cài đặt vé dò (ở gốc site nên basePath = ""): mọi trang kết quả và popup in dẫn về đây. */

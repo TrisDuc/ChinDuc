@@ -87,8 +87,9 @@ public class PublishService {
             StateStore.Loaded loaded = stateStore.load(date);
             DayState published = loaded.state();
 
-            if (!force && published.isRegionComplete(task.region(), stations)) {
-                return "REGION_COMPLETE";                                // đã đủ hết: không gọi API, không publish nữa
+            if (!force && published.isRegionComplete(task.region(), stations)
+                    && published.isRegionFinalized(task.region())) {
+                return "REGION_COMPLETE";                                // đã đủ và đã chốt sổ: không gọi API, không publish nữa
             }
 
             // Gộp những giải MỚI hợp lệ; giải đã publish không bao giờ bị ghi đè hay xóa.
@@ -130,6 +131,78 @@ public class PublishService {
             log.info("{} {}: đã publish {} giải mới {}{}", task, date, added.size(), added,
                     regionDone ? " — miền đã hoàn tất" : "");
             return "PUBLISHED:" + String.join(",", added) + (regionDone ? ":REGION_COMPLETE" : "");
+        }
+    }
+
+    /**
+     * Đồng bộ các giải đã hoàn chỉnh (và các đính chính trước {@code FINALIZED}) từ luồng Live sang
+     * {@link DayState} (nguồn chân lý chung) và dựng lại HTML tĩnh cho trang miền, các trang đài, trang chủ.
+     *
+     * @param completedPrizesByStation map {@code station -> prizeCode -> numbers} chỉ gồm các giải đã đủ số hợp lệ
+     * @param finalizeRegion           {@code true} khi luồng Live đã chuyển sang {@code FINALIZED} để khóa cứng {@link DayState}
+     */
+    public String syncFromLive(
+            PublishTask task,
+            LocalDate date,
+            Map<String, Map<String, List<String>>> completedPrizesByStation,
+            boolean finalizeRegion) {
+        List<String> stations = task.stationsOn(date);
+        if (stations.isEmpty()) {
+            return "NO_SCHEDULE";
+        }
+        MinhNgocResultProvider remote = providerFactory.get();
+        for (int attempt = 1; ; attempt++) {
+            StateStore.Loaded loaded = stateStore.load(date);
+            DayState published = loaded.state();
+            DayState merged = published.copy();
+
+            List<String> changed = new ArrayList<>();
+            boolean allowCorrection = !merged.isRegionFinalized(task.region());
+            if (completedPrizesByStation != null) {
+                for (String station : stations) {
+                    Map<String, List<String>> prizes = completedPrizesByStation.get(station);
+                    if (prizes != null && !prizes.isEmpty()) {
+                        changed.addAll(merged.merge(task.region(), station, prizes, allowCorrection));
+                    }
+                }
+            }
+
+            boolean newlyFinalized = false;
+            if (finalizeRegion && !merged.isRegionFinalized(task.region())) {
+                merged.markRegionFinalized(task.region());
+                newlyFinalized = true;
+            }
+
+            if (changed.isEmpty() && !newlyFinalized) {
+                return "NO_CHANGE";
+            }
+
+            merged.setUpdatedAt(ZonedDateTime.now(VN).format(UPDATED));
+            boolean regionDone = merged.isRegionComplete(task.region(), stations)
+                    && merged.isRegionFinalized(task.region());
+            boolean everythingDone = REGIONS.stream()
+                    .allMatch(r -> merged.isRegionComplete(r, PublishTask.stationsOf(r, date))
+                            && merged.isRegionFinalized(r));
+
+            Path out = render(task, date, merged, remote);
+            validateMainPage(out.resolve(StaticSiteMinhNgocGenerator.archivePath(task.scope(), date)), date);
+            validateMainPage(out.resolve(StaticSiteMinhNgocGenerator.archivePath(Scope.HOME, date)), date);
+
+            List<String> uploaded = s3.uploadAll(out, key -> key.startsWith("ngay/") ? everythingDone
+                    : key.startsWith(task.pathPrefix() + "/") && regionDone);
+            updateSitemap(uploaded);
+
+            try {
+                stateStore.save(merged, loaded.etag());
+            } catch (StateConflictException e) {
+                if (attempt >= MAX_ATTEMPTS) {
+                    throw e;
+                }
+                log.warn("LIVE SYNC {} {}: DayState conflict (lần {}/{}), đọc lại và gộp lại.",
+                        task, date, attempt, MAX_ATTEMPTS);
+                continue;
+            }
+            return "SYNCED:" + String.join(",", changed) + (newlyFinalized ? ":FINALIZED" : "");
         }
     }
 

@@ -163,6 +163,7 @@ public class StaticSiteGenerator {
         for (LocalDate d : cal.dates()) {
             renderDay(cal, d, common);
         }
+        renderLivePage(common, today);
         renderNotFound(common);
         renderPrintSettings(common, today);
         copyStaticAssets();
@@ -878,11 +879,12 @@ public class StaticSiteGenerator {
         return view;
     }
 
-    /** Lịch mở thưởng 7 ngày: [{weekday, today, mb, mt[], mn[], dt[]}], Thứ Hai … Chủ Nhật. */
+    /** Lịch mở thưởng 7 ngày: [{dow, weekday, today, mb, mt[], mn[], dt[]}], Thứ Hai … Chủ Nhật. */
     private List<Map<String, Object>> scheduleRows(DayOfWeek today) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (DayOfWeek d : DayOfWeek.values()) {
             Map<String, Object> row = new HashMap<>();
+            row.put("dow", d.getValue());
             row.put("weekday", weekdayName(d));
             row.put("today", d == today);
             row.put("mb", MB_ISSUER[d.getValue() - 1]);
@@ -907,6 +909,26 @@ public class StaticSiteGenerator {
         if (latestPath != null) {
             renderAndWrite(template, vars, basePathOf(latestPath), outputDir.resolve(latestPath));
         }
+    }
+
+    private static final String LIVE_PAGE_PATH = "truc-tiep/index.html";
+
+    private void renderLivePage(Map<String, Object> common, LocalDate date) throws IOException {
+        Map<String, Object> vars = pageVars(common, date);
+        List<Map<String, Object>> sched = scheduleRows(date.getDayOfWeek());
+        vars.put("schedule", sched);
+        vars.put("todaySchedule", sched.get(date.getDayOfWeek().getValue() - 1));
+        Map<String, String> stationCodes = new LinkedHashMap<>();
+        for (Region r : Region.values()) {
+            for (String st : SiteCalendar.allStations(r)) {
+                String code = StationCatalog.code(st);
+                if (code != null) {
+                    stationCodes.put(st, code);
+                }
+            }
+        }
+        vars.put("stationCodes", stationCodes);
+        renderAndWrite("truc-tiep", vars, basePathOf(LIVE_PAGE_PATH), outputDir.resolve(LIVE_PAGE_PATH));
     }
 
     /** Đường dẫn trang Cài đặt vé dò (ở gốc site nên basePath = ""): mọi trang kết quả và popup in dẫn về đây. */

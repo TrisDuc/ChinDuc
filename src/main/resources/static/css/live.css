@@ -1,0 +1,278 @@
+/* ==========================================================================
+   Xổ Số Chín Đức — Trang Trực tiếp (/truc-tiep/)
+   Đồng bộ hệ màu đỏ (#C8191F) – trắng – đen và hỗ trợ tự động light/dark mode
+   theo biến màu trong styles.css. Tối ưu điện thoại & màn hình đại lý, CLS = 0.
+   ========================================================================== */
+
+.live-room { gap: 1rem; }
+
+/* ---------- Banner cảnh báo in lại vé dò (cố định khi có đính chính sau khi in) ---------- */
+.live-reprint-alert {
+  position: sticky; top: calc(var(--header-h) + .5rem); z-index: 35;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .6rem 1rem;
+  padding: .85rem 1rem; border: 2px solid #991B1B; border-radius: var(--radius-sm);
+  background: #DC2626; color: #fff; box-shadow: 0 8px 24px rgba(185, 28, 28, .35);
+}
+.live-reprint-alert__body { display: flex; flex-direction: column; gap: .2rem; font-size: .9375rem; }
+.live-reprint-alert__detail { font-size: .8125rem; opacity: .92; }
+.live-reprint-alert__btn {
+  flex: none; padding: .4rem .9rem; border: 1.5px solid #fff; border-radius: 999px;
+  background: rgba(255, 255, 255, .14); color: #fff; font: inherit; font-size: .8125rem; font-weight: 800; cursor: pointer;
+}
+.live-reprint-alert__btn:hover { background: #fff; color: #991B1B; }
+
+/* ---------- Thanh chế độ Demo (?demoLive=1) ---------- */
+.live-demo-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .85rem;
+  padding: .65rem 1rem; border: 2px dashed var(--red); border-radius: var(--radius-sm);
+  background: var(--red-soft); font-size: .875rem;
+}
+.live-demo-bar__tag {
+  padding: .15rem .6rem; border-radius: 999px; background: var(--red); color: #fff;
+  font-size: .75rem; font-weight: 800; letter-spacing: .04em;
+}
+.live-demo-bar__text { flex: 1 1 12rem; font-weight: 600; color: var(--ink); }
+.live-demo-bar__btn {
+  padding: .35rem .85rem; border: 1.5px solid var(--red); border-radius: 999px;
+  background: var(--card); color: var(--red-ink); font: inherit; font-size: .8125rem; font-weight: 800; cursor: pointer;
+}
+.live-demo-bar__btn:hover { background: var(--red); color: #fff; }
+
+/* ---------- Header & 3 Tab chọn miền ---------- */
+.live-head { display: flex; flex-direction: column; gap: .75rem; }
+.live-head__top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.live-head__clock { font-size: .9375rem; font-weight: 700; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.live-tabs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .4rem;
+  padding: .3rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+}
+.live-tab {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .3rem .45rem;
+  min-height: 3rem; padding: .45rem .5rem; border: 1.5px solid transparent; border-radius: calc(var(--radius) - 4px);
+  background: transparent; color: var(--ink-2); font: inherit; font-weight: 700; cursor: pointer;
+  transition: background .15s, color .15s, border-color .15s;
+}
+.live-tab:hover { background: var(--red-soft); color: var(--red-ink); }
+.live-tab.is-active { background: var(--red); color: #fff; font-weight: 800; box-shadow: var(--shadow-xs); }
+.live-tab__label { font-size: .9375rem; }
+.live-tab__time {
+  font-size: .75rem; font-weight: 700; font-variant-numeric: tabular-nums;
+  padding: .08rem .45rem; border-radius: 999px; background: var(--card-2); color: var(--ink-2);
+}
+.live-tab.is-active .live-tab__time { background: rgba(255, 255, 255, .2); color: #fff; }
+
+/* Chấm trạng thái trên từng tab */
+.live-dot { width: .55rem; height: .55rem; border-radius: 50%; flex: none; background: #9CA3AF; }
+.live-dot--wait { background: #9CA3AF; }
+.live-dot--live { background: #EF4444; box-shadow: 0 0 0 0 rgba(239, 68, 68, .7); animation: livePulse 1.4s infinite; }
+.live-tab.is-active .live-dot--live { background: #FFD400; box-shadow: 0 0 0 0 rgba(255, 212, 0, .8); }
+.live-dot--verify { background: #F59E0B; }
+.live-dot--done { background: #22C55E; }
+
+@keyframes livePulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .65); }
+  70% { box-shadow: 0 0 0 7px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+/* ---------- Dải trạng thái 4 pha & Block Progress Bar ---------- */
+.live-status {
+  display: flex; flex-direction: column; gap: .7rem;
+  padding: .9rem 1rem; border-radius: var(--radius); border: 1.5px solid var(--line);
+  background: var(--card); box-shadow: var(--shadow-xs);
+}
+.live-status[data-phase="LIVE"] { border-color: var(--red); background: var(--red-soft); }
+.live-status[data-phase="VERIFYING"] { border-color: #D97706; background: rgba(245, 158, 11, .12); }
+.live-status[data-phase="FINALIZED"] { border-color: var(--ok-line); background: var(--ok-soft); }
+
+.live-status__main { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
+.live-status__msg { font-size: .95rem; font-weight: 800; color: var(--ink); }
+.live-status__meta { font-size: .8125rem; font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+.live-progress { display: flex; flex-direction: column; gap: .35rem; }
+.live-progress__head { display: flex; justify-content: space-between; align-items: baseline; font-size: .8125rem; }
+.live-progress__label { font-weight: 700; color: var(--ink-2); }
+.live-progress__count { font-weight: 800; color: var(--red-ink); font-variant-numeric: tabular-nums; }
+.live-status[data-phase="FINALIZED"] .live-progress__count { color: var(--ok); }
+
+/* Dãy ô vuông tiến độ (Block Progress Bar) */
+.live-blocks {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(7px, 1fr)); gap: 3px;
+  min-height: 12px;
+}
+.live-block {
+  height: 10px; border-radius: 2px; background: var(--line); transition: background .2s ease;
+}
+.live-block.is-filled { background: var(--red); }
+.live-status[data-phase="FINALIZED"] .live-block.is-filled { background: var(--ok); }
+
+/* ---------- Khối đếm ngược & đài quay hôm nay khi WAITING ---------- */
+.live-waiting-card {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .85rem 1.25rem;
+  padding: 1rem 1.15rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  box-shadow: var(--shadow-xs);
+}
+.live-countdown { display: flex; flex-direction: column; gap: .15rem; }
+.live-countdown__label { font-size: .8125rem; font-weight: 700; color: var(--ink-2); }
+.live-countdown__time {
+  font-size: clamp(1.5rem, 6vw, 2.15rem); font-weight: 900; letter-spacing: .04em;
+  font-variant-numeric: tabular-nums; color: var(--red-ink); line-height: 1.1;
+}
+.live-waiting-stations { display: flex; flex-direction: column; gap: .35rem; }
+.live-waiting-stations__title { font-size: .8125rem; font-weight: 700; color: var(--ink-2); }
+.live-waiting-stations__list { display: flex; flex-wrap: wrap; gap: .35rem; }
+.live-waiting-stations__list li {
+  padding: .25rem .7rem; border-radius: 999px; background: var(--red-soft); color: var(--red-ink);
+  font-size: .875rem; font-weight: 700;
+}
+
+/* ---------- Thanh công cụ trên thẻ kết quả ---------- */
+.live-tools { justify-content: space-between; }
+.live-tools__left { display: flex; align-items: center; gap: .5rem; }
+
+.live-sound-btn {
+  display: inline-flex; align-items: center; gap: .4rem; padding: .32rem .8rem;
+  border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink-2);
+  font: inherit; font-size: .8125rem; font-weight: 700; cursor: pointer;
+}
+.live-sound-btn:hover { border-color: var(--red); color: var(--red-ink); }
+.live-sound-btn.is-on { border-color: var(--red); background: var(--red); color: #fff; }
+.live-sound-btn .live-sound-btn__waves { display: none; }
+.live-sound-btn.is-on .live-sound-btn__waves { display: inline; }
+.live-sound-btn.is-on .live-sound-btn__mute { display: none; }
+
+.live-print-hint {
+  margin: 0; padding: .55rem 1rem; border-bottom: 1px solid var(--line-soft);
+  background: rgba(245, 158, 11, .14); color: var(--ink); font-size: .84rem; font-weight: 600;
+}
+
+/* ---------- Các ô số 3 trạng thái trên bảng Live (CLS = 0) ---------- */
+.live-slot {
+  display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
+  min-height: 1.75rem; min-width: 4.4rem; padding: .1rem .4rem; border-radius: 6px;
+  font-variant-numeric: tabular-nums; position: relative;
+}
+.live-card[data-region="MB"] .live-slot { min-width: 4.1rem; }
+.live-card tr.is-special .live-slot { min-height: 2.2rem; }
+.live-card tr[data-prize="G8"] .live-slot { min-height: 2.1rem; }
+.live-card tr[data-prize="G8"] .live-slot .n { font-size: 1.5rem; font-weight: 900; color: var(--red-ink); }
+.live-card tr.is-special .live-slot .n { font-size: 1.5rem; font-weight: 900; color: var(--red-ink); }
+
+/* Trạng thái 1: Chờ quay — vòng tròn spinner nhỏ màu đỏ cố định kích thước */
+.live-spinner {
+  display: inline-block; width: 1.05rem; height: 1.05rem; border-radius: 50%;
+  border: 2.5px solid var(--red-tint); border-top-color: var(--red);
+  animation: liveSpin .85s linear infinite;
+}
+.live-spinner-text { display: none; font-size: .78rem; color: var(--ink-3); font-weight: 600; }
+
+@keyframes liveSpin { to { transform: rotate(360deg); } }
+
+/* Trạng thái 2: Đang quay — chữ số ngẫu nhiên chạy nhanh màu đỏ */
+.live-slot.is-spinning .live-spin-num {
+  font-size: 1.05rem; font-weight: 800; letter-spacing: .06em; color: var(--red-ink);
+  font-variant-numeric: tabular-nums;
+}
+.live-slot.is-spinning .live-spin-reduced { display: none; font-size: .8rem; font-weight: 700; color: var(--red-ink); }
+
+/* Trạng thái 3: Số mới ra — highlight nổi bật ~3 giây */
+.live-slot.is-new {
+  background: #FEF08A; color: #7A0D11;
+  box-shadow: 0 0 0 2px var(--red);
+  animation: liveNewPop .45s ease;
+}
+@media (prefers-color-scheme: dark) {
+  .live-slot.is-new { background: rgba(250, 204, 21, .28); color: #FEF08A; }
+}
+@keyframes liveNewPop {
+  0% { transform: scale(1.14); }
+  100% { transform: scale(1); }
+}
+
+/* Trạng thái 4: Giải bị đính chính — viền/nền cảnh báo cam-đỏ + nhãn nhỏ */
+.live-slot.is-corrected {
+  background: rgba(249, 115, 22, .16);
+  border: 1.5px solid #EA580C;
+  padding-inline: .45rem;
+}
+.live-corr-badge {
+  display: inline-block; margin-left: .2rem; padding: .05rem .32rem; border-radius: 4px;
+  background: #EA580C; color: #fff; font-size: .65rem; font-weight: 800; line-height: 1.25;
+  vertical-align: middle; white-space: nowrap;
+}
+
+/* Lịch sử đính chính dưới bảng */
+.live-corrections {
+  padding: .75rem 1rem; border-top: 1px solid rgba(234, 88, 12, .35);
+  background: rgba(249, 115, 22, .08);
+}
+.live-corrections__title { font-size: .875rem; font-weight: 800; color: #C2410C; margin-bottom: .4rem; }
+@media (prefers-color-scheme: dark) {
+  .live-corrections__title { color: #FB923C; }
+}
+.live-corrections__list { display: grid; gap: .25rem; font-size: .84rem; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+
+/* ---------- Dò vé trực tiếp (Live Ticket Watch) ---------- */
+.live-watch {
+  overflow: hidden; background: var(--card); border: 1px solid var(--line);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);
+}
+.live-watch__head {
+  padding: .8rem 1rem; background: var(--band-bg); color: var(--band-ink);
+}
+.live-watch__title { display: inline-flex; align-items: center; gap: .45rem; font-size: 1.0625rem; font-weight: 800; }
+.live-watch__sub { margin-top: .15rem; font-size: .8125rem; color: var(--band-ink-2); }
+.live-watch__body { padding: 1rem; display: flex; flex-direction: column; gap: .75rem; }
+.live-watch__form { display: grid; gap: .65rem; }
+@media (min-width: 640px) {
+  .live-watch__form { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr) auto; align-items: end; }
+}
+.live-watch__err {
+  padding: .55rem .75rem; border-radius: var(--radius-sm);
+  background: var(--red-soft); border: 1px solid var(--red-tint); color: var(--red-ink);
+  font-size: .875rem; font-weight: 700;
+}
+.live-watch__list { display: grid; gap: .5rem; }
+.live-watch__item {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem .85rem;
+  padding: .65rem .85rem; border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--card-2);
+}
+.live-watch__item.is-win { border-color: var(--ok-line); background: var(--ok-soft); }
+.live-watch__ticket { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .65rem; }
+.live-watch__num { font-size: 1.125rem; font-weight: 900; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+.live-watch__st {
+  padding: .15rem .55rem; border-radius: 999px; background: var(--card); border: 1px solid var(--line);
+  font-size: .78rem; font-weight: 700; color: var(--ink-2);
+}
+.live-watch__status { font-size: .85rem; font-weight: 700; color: var(--ink-2); }
+.live-watch__item.is-win .live-watch__status { color: var(--ok); }
+.live-watch__del {
+  padding: .28rem .65rem; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--card); color: var(--ink-2); font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer;
+}
+.live-watch__del:hover { border-color: var(--red); color: var(--red-ink); }
+
+/* ---------- Miễn trừ trách nhiệm pháp lý ---------- */
+.live-disclaimer {
+  padding: .9rem 1.05rem; border: 1px solid var(--line); border-left: 4px solid var(--red);
+  border-radius: var(--radius-sm); background: var(--card); color: var(--ink-2); font-size: .85rem; line-height: 1.55;
+}
+
+/* ---------- Tôn trọng prefers-reduced-motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .live-dot--live { animation: none; }
+  .live-spinner { display: none; }
+  .live-spinner-text { display: inline; }
+  .live-slot.is-spinning .live-spin-num { display: none; }
+  .live-slot.is-spinning .live-spin-reduced { display: inline; }
+  .live-slot.is-new { animation: none; }
+}
+
+@media (max-width: 479.98px) {
+  .live-tab { flex-direction: column; gap: .15rem; padding: .4rem .25rem; }
+  .live-tab__label { font-size: .84rem; }
+  .live-slot { min-width: 3.6rem; }
+}
