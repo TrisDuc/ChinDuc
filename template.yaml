@@ -1,9 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  Xo So Chin Duc - website ket qua xo so tinh (S3 + CloudFront) cap nhat theo TUNG GIAI trong gio mo thuong.
-  EventBridge Scheduler -> Lambda (Java 21) -> S3 (HTML + trang thai da publish) -> CloudFront. Khong dung SSR, EC2, redirect.
-
+  Xo So Chin Duc - website ket qua xo so tinh (S3 + CloudFront) cap nhat theo TUNG GIAI trong gio mo thuong
+  va tuong thuat truc tiep (/truc-tiep/).
+  EventBridge Scheduler -> Lambda (Java 21) -> S3 (HTML + JSON live + trang thai da publish) -> CloudFront. Khong dung SSR, EC2.
 
 Parameters:
   SchedulesState:
@@ -39,33 +39,78 @@ Parameters:
     NoEcho: true
     Default: ''
     Description: Mat khau dang nhap trang /admin_chinduc/ (truyen qua --parameter-overrides khi sam deploy)
-  #  BackfillScheduleState:
-  #    Type: String
-  #    Default: ENABLED
-  #    AllowedValues: [ENABLED, DISABLED]
-  #    Description: Bat/tat lich backfill du lieu lich su (00:00-06:00 moi 10 phut, lui dan ve 2008-01-01)
+  AdminTokenSecret:
+    Type: String
+    NoEcho: true
+    MinLength: 32
+    AllowedPattern: '^[A-Za-z0-9_-]{32,}$'
+    ConstraintDescription: Toi thieu 32 ky tu, chi gom chu, so, '-' va '_' (vi du chuoi hex 96 ky tu). Khong trung / khong chua mat khau admin.
+    Description: >
+      Khoa ky token admin (bat buoc). Lambda admin va news se LOI NGAY khi khoi dong neu thieu/yeu.
+      KHONG luu vao samconfig.toml; truyen qua --parameter-overrides. Xoay khoa: doi gia tri nay (phai dang nhap admin lai).
+  NoDrawDates:
+    Type: String
+    Default: ''
+    AllowedPattern: '^[0-9,.-]*$'
+    Description: Ngay KHONG mo thuong (nghi Tet/le), dang 2027-02-05..2027-02-11,2027-04-30. De rong neu khong co.
+  UseReservedConcurrency:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >
+      true = dat reserved concurrency 1 cho publish, live-poll va backfill (tranh chay chong len nhau).
+      Tai khoan moi thuong chi co quota 10 va se bi AWS tu choi - kiem tra bang: aws lambda get-account-settings
+      (can UnreservedConcurrentExecutions >= 13).
+  BackfillScheduleState:
+    Type: String
+    Default: DISABLED
+    AllowedValues: [ENABLED, DISABLED]
+    Description: Bat/tat lich backfill lich su (00:00-06:00 moi 10 phut, lui dan tu hom qua). Chay thu thu cong truoc roi moi ENABLED.
+  BackfillMinDate:
+    Type: String
+    Default: '2025-01-01'
+    AllowedPattern: '^\d{4}-\d{2}-\d{2}$'
+    Description: Ngay cu nhat se backfill. Backfill dung lich dai HIEN TAI nen nam cu co the khong khop - nen bat dau gan (1-2 nam).
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Email nhan canh bao (API Minh Ngoc loi, mien chua du ket qua khi het khung gio, Lambda loi). De rong = khong tao canh bao.
+  CleanUrls:
+    Type: String
+    Default: 'false'
+    AllowedValues: ['true', 'false']
+    Description: >
+      true = URL sach (bo index.html): Lambda sinh link/canonical dang thu muc va CloudFront Function rewrite/redirect.
+      Chi bat khi DomainNames + AcmCertificateArn da dien (xem ben duoi) de CloudFront khong mat domain.
+  AdminAllowedIps:
+    Type: String
+    Default: ''
+    AllowedPattern: '^[0-9a-fA-F:.,]*$'
+    Description: IP duoc vao /admin_chinduc/ (cach nhau dau phay, vi du 203.0.113.10,2001:db8::1). De rong = khong gioi han.
+  DomainNames:
+    Type: String
+    Default: ''
+    Description: >
+      Ten mien gan vao distribution, cach nhau dau phay (vi du vesochinduc.com,www.vesochinduc.com).
+      De rong = template KHONG quan ly Aliases. QUAN TRONG: neu domain dang duoc gan thu cong tren console thi phai dien
+      DomainNames + AcmCertificateArn truoc khi thay doi bat ky thu gi cua distribution (CleanUrls, AdminAllowedIps, CacheBehaviors),
+      neu khong CloudFormation se go domain/chung chi.
+  AcmCertificateArn:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^arn:aws:acm:us-east-1:\d{12}:certificate/[A-Za-z0-9-]+$'
+    ConstraintDescription: Rong hoac ARN chung chi ACM o vung us-east-1
+    Description: Chung chi ACM (us-east-1) cho DomainNames.
 
-  # ================================================================ SEO - CHUA TRIEN KHAI (cho dang ky ten mien)
-  # Muc dich: bat canonical, sitemap.xml, robots.txt. Can ten mien that vi cac URL nay phai la URL tuyet doi, on dinh.
-  # KHONG dung domain *.cloudfront.net lam SITE_BASE_URL: no se bi Google ghi nhan lam URL chinh, sau nay doi domain se mat thu hang.
-  # Khi da co ten mien, lam lan luot (thu tu quan trong):
-  #   1) Dang ky ten mien (Route 53 hoac nha cung cap khac).
-  #   2) Xin chung chi ACM cho ten mien o vung us-east-1 (bat buoc voi CloudFront), xac thuc bang DNS.
-  #   3) Them vao SiteDistribution.DistributionConfig:
-  #        Aliases: [xosochinduc.vn, www.xosochinduc.vn]
-  #        ViewerCertificate: { AcmCertificateArn: <arn>, SslSupportMethod: sni-only, MinimumProtocolVersion: TLSv1.2_2021 }
-  #      roi tro DNS (A/AAAA alias) ve distribution. Chon MOT dang chinh (co hoac khong co www) va redirect dang con lai.
-  #   4) Bo comment tham so SiteBaseUrl ben duoi, va bo comment dong SITE_BASE_URL trong Environment cua PublishFunction.
-  #   5) Deploy lai (sam deploy --parameter-overrides SiteBaseUrl=https://xosochinduc.vn).
-  #   6) Seed lai site: chay StaticSiteMinhNgocGenerator (Scope ALL, dat bien moi truong SITE_BASE_URL) roi aws s3 sync output/ len bucket,
-  #      de cac trang cu cung co the canonical dung domain moi; robots.txt va sitemap se do Lambda ghi o cac lan publish ke tiep.
-  #   7) Search Console / Bing Webmaster Tools: them property cua ten mien, gui https://<domain>/sitemap.xml.
-  # SiteBaseUrl:
-  #   Type: String
-  #   Default: ''
-  #   AllowedPattern: '^$|^https://[A-Za-z0-9.-]+$'
-  #   ConstraintDescription: Rong (tat SEO) hoac dang https://ten-mien, KHONG co dau / o cuoi
-  #   Description: Ten mien cong khai cua site, vi du https://xosochinduc.vn. De rong thi tat canonical/sitemap/robots.
+Conditions:
+  UseReservedConcurrency: !Equals [!Ref UseReservedConcurrency, 'true']
+  UseCleanUrls: !Equals [!Ref CleanUrls, 'true']
+  HasAdminAllowedIps: !Not [!Equals [!Ref AdminAllowedIps, '']]
+  UseUrlFunction: !Or [Condition: UseCleanUrls, Condition: HasAdminAllowedIps]
+  HasCustomDomain: !And
+    - !Not [!Equals [!Ref DomainNames, '']]
+    - !Not [!Equals [!Ref AcmCertificateArn, '']]
+  HasAlertEmail: !Not [!Equals [!Ref AlertEmail, '']]
 
 Resources:
   # ---------------------------------------------------------------- S3 (rieng tu, chi CloudFront doc duoc)
@@ -87,7 +132,11 @@ Resources:
         Rules:
           - Id: ExpireOldState
             Status: Enabled
-            Prefix: _state/
+            Prefix: _state/2
+            ExpirationInDays: 30
+          - Id: ExpireOldLiveState
+            Status: Enabled
+            Prefix: _state/live-m
             ExpirationInDays: 30
       CorsConfiguration:
         CorsRules:
@@ -114,7 +163,7 @@ Resources:
       PolicyDocument:
         Version: '2012-10-17'
         Statement:
-          # CloudFront doc duoc moi thu TRU thu muc _state/ (trang thai publish noi bo, khong phuc vu ra ngoai)
+          # CloudFront doc duoc moi thu TRU thu muc _state/ (trang thai publish & live noi bo, khong phuc vu ra ngoai)
           - Sid: AllowCloudFrontRead
             Effect: Allow
             Principal:
@@ -136,6 +185,69 @@ Resources:
                 AWS:SourceArn: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
 
   # ---------------------------------------------------------------- CloudFront
+  UrlFunction:
+    Type: AWS::CloudFront::Function
+    Condition: UseUrlFunction
+    Properties:
+      Name: !Sub '${AWS::StackName}-viewer-request'
+      AutoPublish: true
+      FunctionConfig:
+        Comment: URL sach (bo index.html) va gioi han IP trang admin
+        Runtime: cloudfront-js-2.0
+      FunctionCode: !Sub |
+        var CLEAN_URLS = '${CleanUrls}' === 'true';
+        var ADMIN_ALLOWED_IPS_RAW = '${AdminAllowedIps}';
+        var ADMIN_ALLOWED_IPS = ADMIN_ALLOWED_IPS_RAW === '' ? [] : ADMIN_ALLOWED_IPS_RAW.split(',');
+
+        function buildQuery(qs) {
+          var parts = [];
+          for (var key in qs) {
+            var item = qs[key];
+            if (item.multiValue) {
+              for (var i = 0; i < item.multiValue.length; i++) {
+                parts.push(key + '=' + item.multiValue[i].value);
+              }
+            } else {
+              parts.push(item.value === '' ? key : key + '=' + item.value);
+            }
+          }
+          return parts.length ? '?' + parts.join('&') : '';
+        }
+
+        function redirect(location) {
+          return { statusCode: 301, statusDescription: 'Moved Permanently', headers: { location: { value: location } } };
+        }
+
+        function handler(event) {
+          var request = event.request;
+          var uri = request.uri;
+
+          if (ADMIN_ALLOWED_IPS.length > 0 && uri.indexOf('/admin_chinduc') === 0 &&
+              ADMIN_ALLOWED_IPS.indexOf(event.viewer.ip) === -1) {
+            return { statusCode: 404, statusDescription: 'Not Found' };
+          }
+          if (!CLEAN_URLS) {
+            return request;
+          }
+
+          var query = buildQuery(request.querystring || {});
+          if (uri === '/index.html') {
+            return redirect('/' + query);
+          }
+          if (uri.length > 11 && uri.substring(uri.length - 11) === '/index.html') {
+            return redirect(uri.substring(0, uri.length - 10) + query);
+          }
+          if (uri.charAt(uri.length - 1) === '/') {
+            request.uri = uri + 'index.html';
+            return request;
+          }
+          var lastSegment = uri.substring(uri.lastIndexOf('/') + 1);
+          if (lastSegment.indexOf('.') === -1) {
+            return redirect(uri + '/' + query);
+          }
+          return request;
+        }
+
   LiveJsonCachePolicy:
     Type: AWS::CloudFront::CachePolicy
     Properties:
@@ -165,6 +277,16 @@ Resources:
         HttpVersion: http2and3
         IPV6Enabled: true
         PriceClass: !Ref CloudFrontPriceClass
+        Aliases: !If
+          - HasCustomDomain
+          - !Split [',', !Ref DomainNames]
+          - !Ref AWS::NoValue
+        ViewerCertificate: !If
+          - HasCustomDomain
+          - AcmCertificateArn: !Ref AcmCertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - !Ref AWS::NoValue
         Origins:
           - Id: site-s3
             DomainName: !GetAtt SiteBucket.RegionalDomainName
@@ -187,8 +309,11 @@ Resources:
           Compress: true
           # Custom policy "XoSoChinDuc-Revalidation": MinTTL=0, DefaultTTL=0, MaxTTL=31536000, whitelist query 'v'
           CachePolicyId: b8a6eec1-841f-45aa-b7ba-785bb85e4417
-        # SEO: 404 va 403 (S3 tra 403 khi thieu object) deu tra ve ma 404 that voi /404.html (da noindex) - tranh "soft 404".
-        # Muc nay da dat dung, khong can sua gi them.
+          FunctionAssociations: !If
+            - UseUrlFunction
+            - - EventType: viewer-request
+                FunctionARN: !GetAtt UrlFunction.FunctionARN
+            - !Ref AWS::NoValue
         CustomErrorResponses:
           - ErrorCode: 404
             ResponseCode: 404
@@ -199,7 +324,7 @@ Resources:
             ResponsePagePath: /404.html
             ErrorCachingMinTTL: 10
 
-  # ---------------------------------------------------------------- Lambda + EventBridge Scheduler
+  # ---------------------------------------------------------------- Lambda + EventBridge Scheduler (Publish HTML)
   PublishFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -211,24 +336,25 @@ Resources:
       Architectures: [arm64]
       MemorySize: 1024
       Timeout: 180
+      ReservedConcurrentExecutions: !If [UseReservedConcurrency, 1, !Ref AWS::NoValue]
       EventInvokeConfig:
-        MaximumRetryAttempts: 0      # lich chay lap da la co che thu lai; tranh Lambda tu chay lai ngoai y muon
+        MaximumRetryAttempts: 0
       Environment:
         Variables:
           SITE_BUCKET: !Ref SiteBucket
           WINDOW_SOUTH: !Ref WindowSouth
           WINDOW_CENTRAL: !Ref WindowCentral
           WINDOW_NORTH: !Ref WindowNorth
-          # HTML luon revalidate o browser va CloudFront de nhan ngay assetVersion (?v=...) moi
           CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
-          CACHE_CONTROL_LONG: 'no-cache, max-age=0, must-revalidate'
-          # SEO & AdSense: bat canonical, sitemap.xml, robots.txt cho domain chinh
+          CACHE_CONTROL_LONG: 'public, max-age=3600, s-maxage=86400'
+          CF_DISTRIBUTION_ID: !Ref SiteDistribution
+          WINDOW_GRACE_MINUTES: '10'
+          MINHNGOC_MAX_ATTEMPTS: '2'
+          NO_DRAW_DATES: !Ref NoDrawDates
+          CLEAN_URLS: !Ref CleanUrls
           SITE_BASE_URL: 'https://vesochinduc.com'
       Policies:
         - Statement:
-            # HTML cong khai va file trang thai _state/ nam chung mot bucket.
-            # SEO: quyen nay DA DU cho sitemaps/*.xml, sitemap.xml, robots.txt (PutObject + GetObject tren ${Bucket}/*) va
-            # ListBucket ben duoi (de liet ke thu muc sitemaps/) - khong can them quyen khi bat SITE_BASE_URL.
             - Sid: PublishSiteAndState
               Effect: Allow
               Action:
@@ -239,9 +365,11 @@ Resources:
               Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt SiteBucket.Arn
+            - Sid: InvalidateSiteCache
+              Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
       Events:
-        # Gio Viet Nam. Lech phut (0/1/2) de ba mien khong chay cung mot giay. Lambda tu bo qua neu ngoai khung gio Window*,
-        # mien da hoan tat, hoac khong co giai moi nao.
         SouthSchedule:
           Type: ScheduleV2
           Properties:
@@ -282,6 +410,7 @@ Resources:
       Architectures: [arm64]
       MemorySize: 1024
       Timeout: 75
+      ReservedConcurrentExecutions: !If [UseReservedConcurrency, 1, !Ref AWS::NoValue]
       EventInvokeConfig:
         MaximumRetryAttempts: 0
       Environment:
@@ -295,7 +424,11 @@ Resources:
           LIVE_VERIFY_GRACE_SECONDS: '180'
           LIVE_SECONDARY_SOURCE_URL: ''
           CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
-          CACHE_CONTROL_LONG: 'no-cache, max-age=0, must-revalidate'
+          CACHE_CONTROL_LONG: 'public, max-age=3600, s-maxage=86400'
+          CF_DISTRIBUTION_ID: !Ref SiteDistribution
+          MINHNGOC_MAX_ATTEMPTS: '2'
+          NO_DRAW_DATES: !Ref NoDrawDates
+          CLEAN_URLS: !Ref CleanUrls
           SITE_BASE_URL: 'https://vesochinduc.com'
       Policies:
         - Statement:
@@ -309,6 +442,10 @@ Resources:
               Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt SiteBucket.Arn
+            - Sid: LiveInvalidateSiteCache
+              Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
       Events:
         LiveSouthSchedule:
           Type: ScheduleV2
@@ -335,6 +472,61 @@ Resources:
             ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
             State: !Ref SchedulesState
             Input: '{"type":"NORTH"}'
+            RetryPolicy:
+              MaximumRetryAttempts: 0
+
+  # ---------------------------------------------------------------- Lambda Backfill Lich Su (00:00-06:00, moi 10 phut)
+  BackfillFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-backfill'
+      Description: Backfill tung ngay lich su, lui dan tu hom qua trong khung 00:00-06:00 (moi 10 phut 1 ngay)
+      CodeUri: target/xosochinduc-lambda.zip
+      Handler: com.xoso.chinduc.xosochinduc.publish.BackfillPublishHandler::handleRequest
+      Runtime: java21
+      Architectures: [arm64]
+      MemorySize: 1024
+      Timeout: 300
+      ReservedConcurrentExecutions: !If [UseReservedConcurrency, 1, !Ref AWS::NoValue]
+      EventInvokeConfig:
+        MaximumRetryAttempts: 0
+      Environment:
+        Variables:
+          SITE_BUCKET: !Ref SiteBucket
+          WINDOW_BACKFILL: '00:00-06:00'
+          BACKFILL_MIN_DATE: !Ref BackfillMinDate
+          BACKFILL_DAYS_PER_RUN: '1'
+          CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
+          CACHE_CONTROL_LONG: 'public, max-age=3600, s-maxage=86400'
+          CF_DISTRIBUTION_ID: !Ref SiteDistribution
+          MINHNGOC_MAX_ATTEMPTS: '2'
+          NO_DRAW_DATES: !Ref NoDrawDates
+          CLEAN_URLS: !Ref CleanUrls
+          SITE_BASE_URL: 'https://vesochinduc.com'
+      Policies:
+        - Statement:
+            - Sid: BackfillSiteAndCursor
+              Effect: Allow
+              Action:
+                - s3:PutObject
+                - s3:GetObject
+              Resource: !Sub '${SiteBucket.Arn}/*'
+            - Sid: ListBucketForSitemap
+              Effect: Allow
+              Action: s3:ListBucket
+              Resource: !GetAtt SiteBucket.Arn
+            - Sid: InvalidateSiteCache
+              Effect: Allow
+              Action: cloudfront:CreateInvalidation
+              Resource: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
+      Events:
+        BackfillSchedule:
+          Type: ScheduleV2
+          Properties:
+            ScheduleExpression: 'cron(0/10 0-5 * * ? *)'
+            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
+            State: !Ref BackfillScheduleState
+            Input: '{}'
             RetryPolicy:
               MaximumRetryAttempts: 0
 
@@ -395,7 +587,7 @@ Resources:
         AttributeName: expiresAt
         Enabled: true
 
-  # ---------------------------------------------------------------- Lambda Quan ly Tin tuc & Like/Dislike
+  # ---------------------------------------------------------------- Lambda Quan ly Tin tuc
   NewsFunction:
     Type: AWS::Serverless::Function
     Properties:
@@ -423,6 +615,7 @@ Resources:
           SITE_BUCKET: !Ref SiteBucket
           CF_DISTRIBUTION_ID: !Ref SiteDistribution
           SITE_BASE_URL: 'https://vesochinduc.com'
+          CLEAN_URLS: !Ref CleanUrls
       Policies:
         - Statement:
             - Sid: NewsDynamoDbCrud
@@ -430,7 +623,6 @@ Resources:
               Action:
                 - dynamodb:GetItem
                 - dynamodb:PutItem
-                - dynamodb:UpdateItem
                 - dynamodb:DeleteItem
                 - dynamodb:Scan
               Resource: !GetAtt NewsTable.Arn
@@ -450,50 +642,137 @@ Resources:
               Action: cloudfront:CreateInvalidation
               Resource: '*'
 
-  # ---------------------------------------------------------------- Lambda Backfill Lich Su (00:00 - 06:00, moi 10 phut)
-#  BackfillFunction:
-#    Type: AWS::Serverless::Function
-#    Properties:
-#      FunctionName: !Sub '${AWS::StackName}-backfill'
-#      Description: Backfill tung ngay lich su lui ve 2008-01-01 trong khung 00:00-06:00 (moi 10 phut 1 ngay)
-#      CodeUri: target/xosochinduc-lambda.zip
-#      Handler: com.xoso.chinduc.xosochinduc.publish.BackfillPublishHandler::handleRequest
-#      Runtime: java21
-#      Architectures: [arm64]
-#      MemorySize: 1024
-#      Timeout: 180
-#      EventInvokeConfig:
-#        MaximumRetryAttempts: 0
-#      Environment:
-#        Variables:
-#          SITE_BUCKET: !Ref SiteBucket
-#          WINDOW_BACKFILL: '00:00-06:00'
-#          BACKFILL_MIN_DATE: '2008-01-01'
-#          CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
-#          CACHE_CONTROL_LONG: 'no-cache, max-age=0, must-revalidate'
-#          SITE_BASE_URL: 'https://vesochinduc.com'
-#      Policies:
-#        - Statement:
-#            - Sid: BackfillSiteAndCursor
-#              Effect: Allow
-#              Action:
-#                - s3:PutObject
-#                - s3:GetObject
-#              Resource: !Sub '${SiteBucket.Arn}/*'
-#            - Sid: ListBucketForSitemap
-#              Effect: Allow
-#              Action: s3:ListBucket
-#              Resource: !GetAtt SiteBucket.Arn
-#      Events:
-#        BackfillSchedule:
-#          Type: ScheduleV2
-#          Properties:
-#            ScheduleExpression: 'cron(0/10 0-5 * * ? *)'
-#            ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
-#            State: !Ref BackfillScheduleState
-#            Input: '{}'
-#            RetryPolicy:
-#              MaximumRetryAttempts: 0
+  # ---------------------------------------------------------------- Canh bao CloudWatch (khi co AlertEmail)
+  AlertTopic:
+    Type: AWS::SNS::Topic
+    Condition: HasAlertEmail
+    Properties:
+      TopicName: !Sub '${AWS::StackName}-alerts'
+      Subscription:
+        - Protocol: email
+          Endpoint: !Ref AlertEmail
+
+  ApiErrorAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-minhngoc-api-error'
+      AlarmDescription: API Minh Ngoc loi (mang/timeout/5xx/429/parse) tu 3 lan tro len trong 15 phut, sau khi da thu lai
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 2
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      Metrics:
+        - Id: total
+          Label: ApiError (3 mien)
+          Expression: FILL(south,0)+FILL(central,0)+FILL(north,0)
+          ReturnData: true
+        - Id: south
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: XoSoChinDuc
+              MetricName: ApiError
+              Dimensions:
+                - Name: Task
+                  Value: SOUTH
+            Period: 900
+            Stat: Sum
+        - Id: central
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: XoSoChinDuc
+              MetricName: ApiError
+              Dimensions:
+                - Name: Task
+                  Value: CENTRAL
+            Period: 900
+            Stat: Sum
+        - Id: north
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: XoSoChinDuc
+              MetricName: ApiError
+              Dimensions:
+                - Name: Task
+                  Value: NORTH
+            Period: 900
+            Stat: Sum
+
+  RegionIncompleteAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-region-incomplete-at-window-end'
+      AlarmDescription: Het khung gio mo thuong nhung mot mien van chua du ket qua (can kiem tra nguon du lieu / lich dai)
+      ComparisonOperator: GreaterThanThreshold
+      Threshold: 0
+      EvaluationPeriods: 1
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
+      Metrics:
+        - Id: total
+          Label: RegionIncompleteAtWindowEnd (3 mien)
+          Expression: FILL(south,0)+FILL(central,0)+FILL(north,0)
+          ReturnData: true
+        - Id: south
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: XoSoChinDuc
+              MetricName: RegionIncompleteAtWindowEnd
+              Dimensions:
+                - Name: Task
+                  Value: SOUTH
+            Period: 300
+            Stat: Sum
+        - Id: central
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: XoSoChinDuc
+              MetricName: RegionIncompleteAtWindowEnd
+              Dimensions:
+                - Name: Task
+                  Value: CENTRAL
+            Period: 300
+            Stat: Sum
+        - Id: north
+          ReturnData: false
+          MetricStat:
+            Metric:
+              Namespace: XoSoChinDuc
+              MetricName: RegionIncompleteAtWindowEnd
+              Dimensions:
+                - Name: Task
+                  Value: NORTH
+            Period: 300
+            Stat: Sum
+
+  PublishErrorsAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Condition: HasAlertEmail
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-publish-lambda-errors'
+      AlarmDescription: Lambda publish nem loi (upload/ghi trang thai that bai, hoac kiem tra cuoi cung that bai)
+      Namespace: AWS/Lambda
+      MetricName: Errors
+      Dimensions:
+        - Name: FunctionName
+          Value: !Ref PublishFunction
+      Statistic: Sum
+      Period: 300
+      EvaluationPeriods: 1
+      Threshold: 0
+      ComparisonOperator: GreaterThanThreshold
+      TreatMissingData: notBreaching
+      AlarmActions:
+        - !Ref AlertTopic
 
 Outputs:
   SiteUrl:
@@ -508,6 +787,8 @@ Outputs:
     Value: !Ref PublishFunction
   LivePollFunctionName:
     Value: !Ref LivePollFunction
+  BackfillFunctionName:
+    Value: !Ref BackfillFunction
   AdminApiUrl:
     Description: Lambda Function URL cho trang /admin_chinduc/
     Value: !GetAtt AdminAnalyticsFunctionUrl.FunctionUrl

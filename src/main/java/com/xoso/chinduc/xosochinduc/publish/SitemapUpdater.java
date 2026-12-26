@@ -59,7 +59,11 @@ public class SitemapUpdater {
     private static final DateTimeFormatter LASTMOD = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
     private static final int MAX_ATTEMPTS = 3;
     /** Trang thông tin tĩnh (do Scope.ALL sinh) — được thêm vào main.xml khi đã tồn tại trên S3. */
-    static final List<String> STATIC_PAGES = List.of("lien-he.html", "chinh-sach-bao-mat.html", "dieu-khoan-su-dung.html");
+    static final List<String> STATIC_PAGES = List.of(
+            "truc-tiep/index.html",
+            "lien-he.html",
+            "chinh-sach-bao-mat.html",
+            "dieu-khoan-su-dung.html");
 
     private final S3Client s3;
     private final String bucket;

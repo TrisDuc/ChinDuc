@@ -33,11 +33,9 @@ public final class AssetVersion {
             "static/js/app.js",
             "static/js/calendar.js",
             "static/js/live.js",
-            "static/js/news.js",
             "static/js/print-core.js",
-            "static/js/print.js",
             "static/js/print-settings.js",
-            "static/js/news.js"
+            "static/js/print.js"
     );
 
     private AssetVersion() {

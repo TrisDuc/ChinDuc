@@ -75,7 +75,7 @@ public record LivePollConfig(
                 secondaryUrl,
                 secondaryKey,
                 optional(env, "CACHE_CONTROL_SHORT", "no-cache, max-age=0, must-revalidate"),
-                optional(env, "CACHE_CONTROL_LONG", "no-cache, max-age=0, must-revalidate"),
+                optional(env, "CACHE_CONTROL_LONG", "public, max-age=3600, s-maxage=86400"),
                 SiteUrls.normalizeBase(env.apply("SITE_BASE_URL"))
         );
     }
