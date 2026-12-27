@@ -1,0 +1,305 @@
+name: CI/CD — Build, Test & Deploy XoSoChinDuc
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_mode:
+        description: "Chế độ deploy (auto = tự phát hiện file đổi)"
+        type: choice
+        default: auto
+        options:
+          - auto
+          - lambda-only
+          - static-only
+          - full-infra
+
+# Đảm bảo không bao giờ chạy 2 lần deploy chồng lên nhau trên CloudFormation / S3
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+# Quyền tối thiểu cho GitHub OIDC (lấy temporary token từ AWS, không cần Access Key dài hạn)
+permissions:
+  id-token: write
+  contents: read
+
+env:
+  # ==================== Cấu hình môi trường AWS (đổi ở đây nếu chuyển account/domain) ====================
+  AWS_REGION: ap-southeast-1
+  STACK_NAME: xoso-chinduc
+  SITE_BUCKET: xoso-chinduc-sitebucket-u5pob4ibc8ld
+  CF_DISTRIBUTION_ID: E3J3FIVNK1X6H5
+  SAM_BUCKET: aws-sam-cli-managed-default-samclisourcebucket-x0y9egmihyj5
+  SITE_BASE_URL: https://vesochinduc.com
+  DOMAIN_NAMES: vesochinduc.com
+
+jobs:
+  # ==============================================================================
+  # JOB 1: CI (100% ĐỘC LẬP CLOUD — giữ nguyên dù sau này đổi AWS sang VPS/GCP)
+  # ==============================================================================
+  ci-build-test:
+    name: Build & Unit Tests (Java 21)
+    runs-on: ubuntu-latest
+    outputs:
+      deploy_infra: ${{ steps.changes.outputs.deploy_infra }}
+      deploy_lambda: ${{ steps.changes.outputs.deploy_lambda }}
+      deploy_static: ${{ steps.changes.outputs.deploy_static }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Detect changed components
+        id: changes
+        shell: bash
+        run: |
+          MODE="${{ github.event.inputs.deploy_mode || 'auto' }}"
+          if [ "$MODE" = "full-infra" ]; then
+            echo "deploy_infra=true"  >> "$GITHUB_OUTPUT"
+            echo "deploy_lambda=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_static=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [ "$MODE" = "lambda-only" ]; then
+            echo "deploy_infra=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_lambda=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_static=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [ "$MODE" = "static-only" ]; then
+            echo "deploy_infra=false" >> "$GITHUB_OUTPUT"
+            echo "deploy_lambda=true" >> "$GITHUB_OUTPUT"
+            echo "deploy_static=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          BEFORE="${{ github.event.before }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            CHANGED=$(git diff-tree --no-commit-id --name-only -r HEAD)
+          else
+            CHANGED=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+          fi
+          echo "=== Changed files ==="
+          echo "$CHANGED"
+
+          INFRA=false; LAMBDA=false; STATIC=false
+          echo "$CHANGED" | grep -qE '^template\.yaml$' && INFRA=true
+          echo "$CHANGED" | grep -qE '^(pom\.xml|src/assembly/|src/main/java/|src/main/resources/)' && LAMBDA=true
+          echo "$CHANGED" | grep -qE '^src/main/resources/(static/|templates/)' && STATIC=true
+
+          # Đổi infra luôn kèm đóng gói lại lambda để packaged.yaml khớp code mới nhất
+          [ "$INFRA" = "true" ] && LAMBDA=true
+          # Đổi CSS/JS làm đổi AssetVersion (?v=<hash>) -> luôn cập nhật cả Lambda lẫn S3
+          [ "$STATIC" = "true" ] && LAMBDA=true
+
+          echo "deploy_infra=$INFRA"   >> "$GITHUB_OUTPUT"
+          echo "deploy_lambda=$LAMBDA" >> "$GITHUB_OUTPUT"
+          echo "deploy_static=$STATIC" >> "$GITHUB_OUTPUT"
+          echo "Decision -> infra=$INFRA, lambda=$LAMBDA, static=$STATIC"
+
+      - name: Setup Java 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Run full Unit Tests
+        run: chmod +x mvnw && ./mvnw test
+
+      - name: Build AWS Lambda zip package
+        if: github.event_name != 'pull_request' && (steps.changes.outputs.deploy_lambda == 'true' || steps.changes.outputs.deploy_infra == 'true')
+        run: ./mvnw -Plambda package -DskipTests
+
+      - name: Render static templates & assets (production domain)
+        if: github.event_name != 'pull_request' && steps.changes.outputs.deploy_static == 'true'
+        env:
+          SITE_BASE_URL: ${{ env.SITE_BASE_URL }}
+        run: |
+          # Dùng ngày hôm qua theo giờ VN để sinh các trang tĩnh/nav có đủ dữ liệu thật (không bật demoBanner)
+          YESTERDAY=$(TZ=Asia/Ho_Chi_Minh date -d "yesterday" +%Y-%m-%d)
+          echo "Rendering static assets using reference date: $YESTERDAY"
+          ./mvnw -q exec:java \
+            -Dexec.mainClass=com.xoso.chinduc.xosochinduc.render.StaticSiteMinhNgocGenerator \
+            -Dexec.args="$YESTERDAY"
+
+          # Chỉ gom CSS, JS và các trang tĩnh gốc/truc-tiep/admin (KHÔNG ghi đè trang kết quả hôm nay do Lambda quản lý)
+          mkdir -p target/static-stage/css target/static-stage/js \
+                   target/static-stage/truc-tiep target/static-stage/admin_chinduc
+          cp output/css/*.css target/static-stage/css/
+          cp output/js/*.js target/static-stage/js/
+          cp output/truc-tiep/index.html target/static-stage/truc-tiep/
+          cp output/cai-dat-in.html output/404.html output/lien-he.html \
+             output/chinh-sach-bao-mat.html output/dieu-khoan-su-dung.html target/static-stage/
+          cp output/admin_chinduc/index.html target/static-stage/admin_chinduc/
+
+      - name: Upload build artifacts for CD job
+        if: github.event_name != 'pull_request' && (steps.changes.outputs.deploy_lambda == 'true' || steps.changes.outputs.deploy_static == 'true' || steps.changes.outputs.deploy_infra == 'true')
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-bundle
+          retention-days: 3
+          path: |
+            target/xosochinduc-lambda.zip
+            target/static-stage/
+            template.yaml
+
+  # ==============================================================================
+  # JOB 2: CD — DEPLOY LÊN AWS (nếu sau này đổi VPS/Cloud khác chỉ sửa job này!)
+  # ==============================================================================
+  cd-deploy-aws:
+    name: Deploy to AWS (vesochinduc.com)
+    needs: ci-build-test
+    if: |
+      github.event_name != 'pull_request' &&
+      (needs.ci-build-test.outputs.deploy_infra == 'true' ||
+       needs.ci-build-test.outputs.deploy_lambda == 'true' ||
+       needs.ci-build-test.outputs.deploy_static == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check AWS_DEPLOY_ROLE_ARN secret is configured
+        run: |
+          if [ -z "${{ secrets.AWS_DEPLOY_ROLE_ARN }}" ]; then
+            echo "::error::Chưa cấu hình GitHub Secret AWS_DEPLOY_ROLE_ARN! Xem scripts/setup-github-oidc.sh để thiết lập 1 lần."
+            exit 1
+          fi
+
+      - name: Download release bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: release-bundle
+
+      - name: Configure AWS Credentials (OIDC — không cần Access Key dài hạn)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      # -------------------- LUỒNG C: Sửa template.yaml -> CloudFormation Change Set --------------------
+      - name: "[Luồng C] Deploy CloudFormation Stack (giữ Domain/SSL & Secrets)"
+        if: needs.ci-build-test.outputs.deploy_infra == 'true'
+        run: |
+          set -euo pipefail
+          aws cloudformation package \
+            --region "$AWS_REGION" \
+            --template-file template.yaml \
+            --s3-bucket "$SAM_BUCKET" \
+            --s3-prefix xoso-chinduc \
+            --output-template-file packaged.yaml
+
+          # Tự động đọc ACM Cert ARN hiện tại từ CloudFront -> không bao giờ mất HTTPS
+          CERT_ARN=$(aws cloudfront get-distribution-config --id "$CF_DISTRIBUTION_ID" \
+            | jq -r '.DistributionConfig.ViewerCertificate.ACMCertificateArn')
+          test -n "$CERT_ARN" && [ "$CERT_ARN" != "null" ]
+
+          jq -n --arg domain "$DOMAIN_NAMES" --arg cert "$CERT_ARN" '[
+            "SchedulesState","PollMinutes","WindowSouth","WindowCentral","WindowNorth",
+            "CloudFrontPriceClass","AdminUsername","AdminPassword","AdminTokenSecret",
+            "NoDrawDates","UseReservedConcurrency","BackfillScheduleState","BackfillMinDate",
+            "AlertEmail","CleanUrls","AdminAllowedIps"
+          ] | map({ParameterKey:., UsePreviousValue:true})
+            + [
+              {ParameterKey:"DomainNames", ParameterValue:$domain},
+              {ParameterKey:"AcmCertificateArn", ParameterValue:$cert}
+            ]' > params.json
+
+          CS_NAME="gha-${GITHUB_RUN_NUMBER}-${GITHUB_RUN_ATTEMPT}"
+          aws cloudformation create-change-set \
+            --region "$AWS_REGION" \
+            --stack-name "$STACK_NAME" \
+            --change-set-name "$CS_NAME" \
+            --template-body file://packaged.yaml \
+            --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND \
+            --parameters file://params.json
+
+          set +e
+          aws cloudformation wait change-set-create-complete \
+            --region "$AWS_REGION" --stack-name "$STACK_NAME" --change-set-name "$CS_NAME"
+          WAIT_RC=$?
+          set -e
+
+          STATUS=$(aws cloudformation describe-change-set \
+            --region "$AWS_REGION" --stack-name "$STACK_NAME" --change-set-name "$CS_NAME" \
+            --query "Status" --output text)
+          REASON=$(aws cloudformation describe-change-set \
+            --region "$AWS_REGION" --stack-name "$STACK_NAME" --change-set-name "$CS_NAME" \
+            --query "StatusReason" --output text)
+
+          if [ "$WAIT_RC" -ne 0 ] && echo "$REASON" | grep -qi "didn't contain changes"; then
+            echo "Không có thay đổi hạ tầng mới — bỏ qua execute-change-set."
+            aws cloudformation delete-change-set \
+              --region "$AWS_REGION" --stack-name "$STACK_NAME" --change-set-name "$CS_NAME"
+            exit 0
+          fi
+          [ "$STATUS" = "CREATE_COMPLETE" ]
+
+          # Hàng rào an toàn: chặn tự động xóa tài nguyên dữ liệu quan trọng (SiteBucket, NewsTable)
+          DANGER=$(aws cloudformation describe-change-set \
+            --region "$AWS_REGION" --stack-name "$STACK_NAME" --change-set-name "$CS_NAME" \
+            --query 'Changes[?ResourceChange.Action==`Remove` && (ResourceChange.LogicalResourceId==`SiteBucket` || ResourceChange.LogicalResourceId==`NewsTable`)] | length(@)' \
+            --output text)
+          if [ "$DANGER" != "0" ]; then
+            echo "::error::Chặn deploy vì Change Set định xóa SiteBucket hoặc NewsTable!"
+            exit 1
+          fi
+
+          aws cloudformation execute-change-set \
+            --region "$AWS_REGION" --stack-name "$STACK_NAME" --change-set-name "$CS_NAME"
+          aws cloudformation wait stack-update-complete \
+            --region "$AWS_REGION" --stack-name "$STACK_NAME"
+          echo "CloudFormation UPDATE_COMPLETE!"
+
+      # -------------------- LUỒNG B: Sync Static Assets lên S3 (CSS/JS trước, HTML sau) --------------------
+      - name: "[Luồng B] Upload CSS/JS (immutable) -> HTML (no-cache) & Invalidate CloudFront"
+        if: needs.ci-build-test.outputs.deploy_static == 'true'
+        run: |
+          set -euo pipefail
+          # 1. Upload CSS & JS TRƯỚC để khớp ngay ?v=<hash> mới
+          aws s3 sync target/static-stage/css "s3://$SITE_BUCKET/css" \
+            --cache-control "public, max-age=31536000, immutable"
+          aws s3 sync target/static-stage/js "s3://$SITE_BUCKET/js" \
+            --cache-control "public, max-age=31536000, immutable"
+
+          # 2. Upload các trang tĩnh SAU (KHÔNG dùng --delete để bảo toàn tin-tuc/, ngay/, _state/, ads.txt)
+          aws s3 sync target/static-stage "s3://$SITE_BUCKET" \
+            --exclude "css/*" --exclude "js/*" \
+            --content-type "text/html; charset=utf-8" \
+            --cache-control "no-cache, max-age=0, must-revalidate"
+
+          # 3. Xóa cache CloudFront cho các trang HTML tĩnh vừa cập nhật
+          aws cloudfront create-invalidation \
+            --distribution-id "$CF_DISTRIBUTION_ID" \
+            --paths "/truc-tiep/index.html" "/cai-dat-in.html" "/404.html" \
+                    "/lien-he.html" "/chinh-sach-bao-mat.html" \
+                    "/dieu-khoan-su-dung.html" "/admin_chinduc/index.html"
+
+      # -------------------- LUỒNG A: Hot-update Lambda khi không chạy CloudFormation --------------------
+      - name: "[Luồng A] Hot-update 5 AWS Lambda Functions"
+        if: needs.ci-build-test.outputs.deploy_lambda == 'true' && needs.ci-build-test.outputs.deploy_infra != 'true'
+        run: |
+          set -euo pipefail
+          S3_KEY="xoso-chinduc/gha-${GITHUB_SHA::10}.zip"
+          aws s3 cp target/xosochinduc-lambda.zip "s3://$SAM_BUCKET/$S3_KEY"
+
+          for FN in \
+            xoso-chinduc-live-poll \
+            xoso-chinduc-publish \
+            xoso-chinduc-backfill \
+            xoso-chinduc-news \
+            xoso-chinduc-admin-analytics; do
+            aws lambda update-function-code \
+              --region "$AWS_REGION" \
+              --function-name "$FN" \
+              --s3-bucket "$SAM_BUCKET" \
+              --s3-key "$S3_KEY" \
+              --query "[FunctionName,LastUpdateStatus]" \
+              --output text
+          done
+
+      - name: Verify production health
+        run: |
+          curl -fsSI "$SITE_BASE_URL/truc-tiep/index.html" | head -n 10
+          echo "Deploy thành công lên $SITE_BASE_URL!"
