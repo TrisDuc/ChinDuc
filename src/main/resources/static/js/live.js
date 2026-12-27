@@ -28,6 +28,7 @@
   var PRE_DRAW_POLL_LEAD_SEC = 90;
   var PRE_DRAW_STOP_POLL_SEC = 120;
   var SOUND_KEY = 'xscd.live.sound';
+  var MOTION_KEY = 'xscd.live.motion';
   var WATCH_KEY = 'xscd.live.watch.v1';
   var PRINT_TS_PREFIX = 'xscd.live.printed.';
 
@@ -245,7 +246,7 @@
   var printAlertDetail = $('[data-live-print-alert-detail]', root);
   var clockEl = $('[data-live-clock]', root);
 
-  /* ---------- Nút âm thanh ---------- */
+  /* ---------- Nút âm thanh & Nút hiệu ứng lồng cầu ---------- */
   var soundBtn = $('[data-live-sound]', root);
   var soundLbl = $('[data-live-sound-label]', root);
   function renderSoundBtn() {
@@ -253,6 +254,31 @@
     soundBtn.classList.toggle('is-on', soundEnabled);
     soundBtn.setAttribute('aria-pressed', soundEnabled ? 'true' : 'false');
     if (soundLbl) soundLbl.textContent = soundEnabled ? 'Âm thanh: Bật' : 'Âm thanh: Tắt';
+  }
+
+  var motionEnabled = true;
+  try {
+    var savedMotion = window.localStorage.getItem(MOTION_KEY);
+    if (savedMotion === '0') motionEnabled = false;
+  } catch (e) {}
+  var motionBtn = $('[data-live-motion]', root);
+  var motionLbl = $('[data-live-motion-label]', root);
+  function renderMotionBtn() {
+    root.setAttribute('data-motion', motionEnabled ? 'on' : 'off');
+    if (!motionBtn) return;
+    motionBtn.classList.toggle('is-on', motionEnabled);
+    motionBtn.setAttribute('aria-pressed', motionEnabled ? 'true' : 'false');
+    if (motionLbl) motionLbl.textContent = motionEnabled ? 'Hiệu ứng: Bật' : 'Hiệu ứng: Tắt';
+  }
+  renderMotionBtn();
+  if (motionBtn) {
+    motionBtn.addEventListener('click', function () {
+      motionEnabled = !motionEnabled;
+      try { window.localStorage.setItem(MOTION_KEY, motionEnabled ? '1' : '0'); } catch (e) {}
+      renderMotionBtn();
+      if (motionEnabled) startSpinnerLoop();
+      else if (spinTimer) { clearInterval(spinTimer); spinTimer = null; }
+    });
   }
   if (soundBtn) {
     soundBtn.addEventListener('click', function () {
@@ -448,6 +474,7 @@
           li.setAttribute('data-len', String(sp.len));
           var spn = el('span', 'live-spinner');
           spn.setAttribute('aria-hidden', 'true');
+          spn.appendChild(el('span', 'live-spinner__core'));
           li.appendChild(spn);
           li.appendChild(el('span', 'live-spinner-text', 'Chờ'));
           ul.appendChild(li);
@@ -540,8 +567,11 @@
 
               if (allowEffects && prevVal === null && payload.revision > 0) {
                 li.classList.add('is-new');
+                if (code === 'DB') li.classList.add('is-new-special');
                 (function (targetLi) {
-                  setTimeout(function () { targetLi.classList.remove('is-new'); }, 3000);
+                  setTimeout(function () {
+                    targetLi.classList.remove('is-new', 'is-new-special');
+                  }, code === 'DB' ? 4200 : 3000);
                 })(li);
                 if (code === 'DB') newSpecial++;
                 else newNormal++;
@@ -562,21 +592,27 @@
             if (shouldSpin) {
               spinningSlotFound = true;
               if (!li.classList.contains('is-spinning')) {
-                li.classList.remove('is-waiting', 'is-filled', 'is-new', 'is-corrected');
+                li.classList.remove('is-waiting', 'is-filled', 'is-new', 'is-new-special', 'is-corrected');
                 li.classList.add('is-spinning');
                 li.removeAttribute('title');
                 li.textContent = '';
-                li.appendChild(el('span', 'live-spin-num', randomDigits(sp.len)));
+                var reels = el('span', 'live-spin-reels');
+                reels.setAttribute('aria-hidden', 'true');
+                for (var dIdx = 0; dIdx < sp.len; dIdx++) {
+                  reels.appendChild(el('span', 'live-digit-ball', String(Math.floor(Math.random() * 10))));
+                }
+                li.appendChild(reels);
                 li.appendChild(el('span', 'live-spin-reduced', 'Đang quay...'));
               }
             } else {
               if (!li.classList.contains('is-waiting')) {
-                li.classList.remove('is-spinning', 'is-filled', 'is-new', 'is-corrected');
+                li.classList.remove('is-spinning', 'is-filled', 'is-new', 'is-new-special', 'is-corrected');
                 li.classList.add('is-waiting');
                 li.removeAttribute('title');
                 li.textContent = '';
                 var s = el('span', 'live-spinner');
                 s.setAttribute('aria-hidden', 'true');
+                s.appendChild(el('span', 'live-spinner__core'));
                 li.appendChild(s);
                 li.appendChild(el('span', 'live-spinner-text', 'Chờ'));
               }
@@ -654,7 +690,11 @@
     blocksEl.setAttribute('aria-valuenow', String(filled));
     var blocks = $$('.live-block', blocksEl);
     var lit = Math.round((filled / total) * blocks.length);
-    blocks.forEach(function (b, idx) { b.classList.toggle('is-filled', idx < lit); });
+    var headIdx = (phase === 'LIVE' && lit < blocks.length) ? lit : -1;
+    blocks.forEach(function (b, idx) {
+      b.classList.toggle('is-filled', idx < lit);
+      b.classList.toggle('is-head', idx === headIdx);
+    });
 
     /* Khối chờ giờ quay */
     waitingCard.hidden = phase !== 'WAITING';
@@ -897,16 +937,14 @@
   }
 
   function startSpinnerLoop() {
-    if (REDUCE_MOTION || spinTimer) return;
+    if (!motionEnabled || spinTimer) return;
     spinTimer = setInterval(function () {
-      if (document.hidden) return;
-      var spinning = $$('.live-slot.is-spinning .live-spin-num', tableWrap);
-      for (var i = 0; i < spinning.length; i++) {
-        var li = spinning[i].parentNode;
-        var len = parseInt(li.getAttribute('data-len'), 10) || 4;
-        spinning[i].textContent = randomDigits(len);
+      if (document.hidden || !motionEnabled) return;
+      var balls = $$('.live-slot.is-spinning .live-digit-ball', tableWrap);
+      for (var i = 0; i < balls.length; i++) {
+        balls[i].textContent = String(Math.floor(Math.random() * 10));
       }
-    }, 85);
+    }, 75);
   }
 
   /* ---------- Smart Client Polling (tôn trọng tuyệt đối CloudFront Edge Cache) ---------- */

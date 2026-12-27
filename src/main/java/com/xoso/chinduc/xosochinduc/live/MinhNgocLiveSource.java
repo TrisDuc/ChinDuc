@@ -26,6 +26,7 @@ public final class MinhNgocLiveSource implements LiveResultSource {
     private static final Logger log = LoggerFactory.getLogger(MinhNgocLiveSource.class);
     public static final long DEFAULT_MIN_INTERVAL_MS = 6_000L;
 
+    private final MinhNgocLiveFeed liveFeed;
     private final MinhNgocSource source;
     private final long minIntervalMillis;
     private final Clock clock;
@@ -33,10 +34,15 @@ public final class MinhNgocLiveSource implements LiveResultSource {
     private Map<String, Map<String, List<String>>> lastSnapshot = Map.of();
 
     public MinhNgocLiveSource(MinhNgocSource source) {
-        this(source, DEFAULT_MIN_INTERVAL_MS, Clock.systemUTC());
+        this(null, source, DEFAULT_MIN_INTERVAL_MS, Clock.systemUTC());
     }
 
     public MinhNgocLiveSource(MinhNgocSource source, long minIntervalMillis, Clock clock) {
+        this(null, source, minIntervalMillis, clock);
+    }
+
+    public MinhNgocLiveSource(MinhNgocLiveFeed liveFeed, MinhNgocSource source, long minIntervalMillis, Clock clock) {
+        this.liveFeed = liveFeed;
         this.source = Objects.requireNonNull(source, "source");
         this.minIntervalMillis = Math.max(0L, minIntervalMillis);
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -56,6 +62,19 @@ public final class MinhNgocLiveSource implements LiveResultSource {
             return lastSnapshot;
         }
         lastFetchEpochMs = nowMs;
+
+        if (liveFeed != null) {
+            try {
+                Map<String, Map<String, List<String>>> fromFeed = liveFeed.fetch(region, date, stations);
+                if (!fromFeed.isEmpty()) {
+                    lastSnapshot = fromFeed;
+                    return fromFeed;
+                }
+            } catch (RuntimeException e) {
+                log.warn("Minh Ngọc live feed lỗi cho {} {} (fallback sang /getkqxs/): {}",
+                        region, date, e.getMessage());
+            }
+        }
 
         boolean mb = LivePrizeSpec.isMienBac(region);
         Map<String, Map<String, List<String>>> result = new LinkedHashMap<>();
@@ -129,6 +148,6 @@ public final class MinhNgocLiveSource implements LiveResultSource {
     }
 
     public static MinhNgocLiveSource defaultInstance() {
-        return new MinhNgocLiveSource(new MinhNgocClient(), DEFAULT_MIN_INTERVAL_MS, Clock.systemUTC());
+        return new MinhNgocLiveSource(new MinhNgocLiveFeed(), new MinhNgocClient(), DEFAULT_MIN_INTERVAL_MS, Clock.systemUTC());
     }
 }

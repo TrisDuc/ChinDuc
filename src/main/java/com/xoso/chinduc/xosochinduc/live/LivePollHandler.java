@@ -73,8 +73,11 @@ public class LivePollHandler implements RequestHandler<Map<String, Object>, Stri
                 config.pollIntervalSeconds() * 1000L);
         int apiAttempts = parseIntEnv("MINHNGOC_MAX_ATTEMPTS", 2);
         List<LiveResultSource> sources = List.of(
-                new MinhNgocLiveSource(new MinhNgocClient(MinhNgocClient.DEFAULT_BASE_URL, 15_000, apiAttempts),
-                        minIntervalMs, Clock.systemUTC()),
+                new MinhNgocLiveSource(
+                        new MinhNgocLiveFeed(),
+                        new MinhNgocClient(MinhNgocClient.DEFAULT_BASE_URL, 15_000, apiAttempts),
+                        minIntervalMs,
+                        Clock.systemUTC()),
                 new SecondaryHttpLiveSource(config.secondarySourceUrl(), config.secondarySourceApiKey()),
                 new S3OverrideLiveSource(s3, config.bucket())
         );

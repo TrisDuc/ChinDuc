@@ -177,4 +177,33 @@ class MultiSourceLiveProviderTest {
         assertEquals("58", data.get("Đà Nẵng").get("G8").get(0));
         assertEquals("4812", data.get("Đà Nẵng").get("G6").get(0));
     }
+
+    @Test
+    void minhNgocLiveFeedParsesRealTimePartialSlotsAndRejectsStaleDate() {
+        // Payload thật bắt được trong giờ quay MN Chủ Nhật 27/12/2026 (ntime = 2026-12-27T16:00:10+07:00)
+        String realPayload = """
+                kqxs.mn={run:1,tinh:"22,23,24",ntime:1798362010,delay:1200,kq:{
+                  22:{lv:"TGD12",8:"09",7:"554",6:["4381","1317","9221"],5:"3805",
+                      4:["80941","91148","19804","66876","+++++","*****","*****"],
+                      3:["*****","*****"],2:"*****",1:"*****",0:"******"},
+                  24:{lv:"\\u0110L12K4",8:"40",7:"589",6:["6713","6487","9962"],5:"4583",
+                      4:["88588","96059","92710","86573","92302","93256","07058"],
+                      3:["66303","06749"],2:"21815",1:"424++",0:"******"}
+                }};
+                """;
+        LocalDate sun = LocalDate.of(2026, 12, 27);
+        List<String> stations = List.of("Tiền Giang", "Kiên Giang", "Đà Lạt");
+
+        Map<String, Map<String, List<String>>> parsed = MinhNgocLiveFeed.parse(realPayload, "MN", sun, stations);
+        assertEquals("09", parsed.get("Tiền Giang").get("G8").get(0));
+        assertEquals(java.util.Arrays.asList("80941", "91148", "19804", "66876", null, null, null),
+                parsed.get("Tiền Giang").get("G4"));
+        // Đài 24: G1 đang ra dở "424++" phải bị lọc thành chưa có số, G3 giữ nguyên số 0 đầu "06749"
+        assertEquals("06749", parsed.get("Đà Lạt").get("G3").get(1));
+        assertEquals("07058", parsed.get("Đà Lạt").get("G4").get(6));
+        assertFalse(parsed.get("Đà Lạt").containsKey("G1"));
+
+        // Sai ngày (hôm qua 26/12) -> phải từ chối để tránh lẫn ngày
+        assertTrue(MinhNgocLiveFeed.parse(realPayload, "MN", DATE, stations).isEmpty());
+    }
 }

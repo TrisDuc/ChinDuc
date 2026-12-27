@@ -79,13 +79,29 @@
 
 /* ---------- Dải trạng thái 4 pha & Block Progress Bar ---------- */
 .live-status {
+  position: relative; overflow: hidden;
   display: flex; flex-direction: column; gap: .7rem;
-  padding: .9rem 1rem; border-radius: var(--radius); border: 1.5px solid var(--line);
+  padding: .95rem 1.05rem; border-radius: var(--radius); border: 1.5px solid var(--line);
   background: var(--card); box-shadow: var(--shadow-xs);
 }
-.live-status[data-phase="LIVE"] { border-color: var(--red); background: var(--red-soft); }
+.live-status[data-phase="LIVE"] {
+  border-color: var(--red);
+  background: linear-gradient(135deg, var(--red-soft) 0%, rgba(245, 158, 11, .09) 100%);
+  box-shadow: 0 6px 22px rgba(200, 25, 31, .14);
+}
+.live-status[data-phase="LIVE"]::before {
+  content: ""; position: absolute; inset: 0 0 auto 0; height: 3px;
+  background: linear-gradient(90deg, transparent, #F59E0B, var(--red), #F59E0B, transparent);
+  background-size: 200% 100%;
+  animation: liveTopShimmer 2.4s linear infinite;
+}
 .live-status[data-phase="VERIFYING"] { border-color: #D97706; background: rgba(245, 158, 11, .12); }
 .live-status[data-phase="FINALIZED"] { border-color: var(--ok-line); background: var(--ok-soft); }
+
+@keyframes liveTopShimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
 
 .live-status__main { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: .25rem 1rem; }
 .live-status__msg { font-size: .95rem; font-weight: 800; color: var(--ink); }
@@ -103,29 +119,54 @@
   min-height: 12px;
 }
 .live-block {
-  height: 10px; border-radius: 2px; background: var(--line); transition: background .2s ease;
+  height: 10px; border-radius: 3px; background: var(--line);
+  transition: background .25s ease, transform .25s ease, box-shadow .25s ease;
 }
-.live-block.is-filled { background: var(--red); }
-.live-status[data-phase="FINALIZED"] .live-block.is-filled { background: var(--ok); }
+.live-block.is-filled {
+  background: linear-gradient(180deg, #EF4444 0%, var(--red) 100%);
+}
+.live-block.is-head {
+  background: linear-gradient(180deg, #FBBF24 0%, #EA580C 100%);
+  box-shadow: 0 0 8px rgba(245, 158, 11, .85);
+  animation: liveBlockGlow 1.1s ease-in-out infinite;
+}
+.live-status[data-phase="FINALIZED"] .live-block.is-filled,
+.live-status[data-phase="FINALIZED"] .live-block.is-head {
+  background: var(--ok); box-shadow: none; animation: none;
+}
+
+@keyframes liveBlockGlow {
+  0%, 100% { transform: scaleY(1); opacity: 1; }
+  50% { transform: scaleY(1.25); opacity: .78; }
+}
 
 /* ---------- Khối đếm ngược & đài quay hôm nay khi WAITING ---------- */
 .live-waiting-card {
+  position: relative; overflow: hidden;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .85rem 1.25rem;
-  padding: 1rem 1.15rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+  padding: 1.05rem 1.2rem; background: var(--card); border: 1.5px solid var(--red-tint); border-radius: var(--radius);
   box-shadow: var(--shadow-xs);
 }
-.live-countdown { display: flex; flex-direction: column; gap: .15rem; }
+.live-waiting-card::after {
+  content: ""; position: absolute; inset: auto 0 0 0; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--red), #F59E0B, transparent);
+  opacity: .55;
+}
+.live-countdown { display: flex; flex-direction: column; gap: .2rem; }
 .live-countdown__label { font-size: .8125rem; font-weight: 700; color: var(--ink-2); }
 .live-countdown__time {
-  font-size: clamp(1.5rem, 6vw, 2.15rem); font-weight: 900; letter-spacing: .04em;
-  font-variant-numeric: tabular-nums; color: var(--red-ink); line-height: 1.1;
+  display: inline-block; padding: .2rem .65rem; border-radius: 8px;
+  background: var(--red-soft); border: 1px solid var(--red-tint);
+  font-size: clamp(1.5rem, 6vw, 2.15rem); font-weight: 900; letter-spacing: .06em;
+  font-variant-numeric: tabular-nums; color: var(--red-ink); line-height: 1.15;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, .25);
 }
 .live-waiting-stations { display: flex; flex-direction: column; gap: .35rem; }
 .live-waiting-stations__title { font-size: .8125rem; font-weight: 700; color: var(--ink-2); }
 .live-waiting-stations__list { display: flex; flex-wrap: wrap; gap: .35rem; }
 .live-waiting-stations__list li {
   padding: .25rem .7rem; border-radius: 999px; background: var(--red-soft); color: var(--red-ink);
-  font-size: .875rem; font-weight: 700;
+  font-size: .875rem; font-weight: 700; border: 1px solid var(--red-tint);
 }
 
 /* ---------- Thanh công cụ trên thẻ kết quả ---------- */
@@ -148,47 +189,156 @@
   background: rgba(245, 158, 11, .14); color: var(--ink); font-size: .84rem; font-weight: 600;
 }
 
-/* ---------- Các ô số 3 trạng thái trên bảng Live (CLS = 0) ---------- */
+/* ---------- Các ô số 3 trạng thái trên bảng Live (CLS = 0, hiệu ứng lồng cầu hoa mỹ) ---------- */
 .live-slot {
-  display: inline-flex; align-items: center; justify-content: center; gap: .25rem;
-  min-height: 1.75rem; min-width: 4.4rem; padding: .1rem .4rem; border-radius: 6px;
+  display: inline-flex; align-items: center; justify-content: center; gap: .22rem;
+  min-height: 1.9rem; min-width: 4.8rem; padding: .14rem .42rem; border-radius: 8px;
   font-variant-numeric: tabular-nums; position: relative;
+  transition: background .25s ease, box-shadow .25s ease, border-color .25s ease;
 }
-.live-card[data-region="MB"] .live-slot { min-width: 4.1rem; }
-.live-card tr.is-special .live-slot { min-height: 2.2rem; }
-.live-card tr[data-prize="G8"] .live-slot { min-height: 2.1rem; }
+.live-card[data-region="MB"] .live-slot { min-width: 4.4rem; }
+.live-card tr.is-special .live-slot { min-height: 2.35rem; }
+.live-card tr[data-prize="G8"] .live-slot { min-height: 2.2rem; }
 .live-card tr[data-prize="G8"] .live-slot .n { font-size: 1.5rem; font-weight: 900; color: var(--red-ink); }
-.live-card tr.is-special .live-slot .n { font-size: 1.5rem; font-weight: 900; color: var(--red-ink); }
+.live-card tr.is-special .live-slot .n { font-size: 1.55rem; font-weight: 900; color: var(--red-ink); }
 
-/* Trạng thái 1: Chờ quay — vòng tròn spinner nhỏ màu đỏ cố định kích thước */
+/* Trạng thái 1: Chờ quay — Lồng cầu kép 2 vòng đỏ-vàng kim xoay ngược chiều + tâm phát sáng */
 .live-spinner {
-  display: inline-block; width: 1.05rem; height: 1.05rem; border-radius: 50%;
-  border: 2.5px solid var(--red-tint); border-top-color: var(--red);
-  animation: liveSpin .85s linear infinite;
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.35rem; height: 1.35rem; border-radius: 50%;
+  background: radial-gradient(circle, rgba(245, 158, 11, .28) 0%, rgba(200, 25, 31, .06) 65%, transparent 72%);
+}
+.live-spinner::before,
+.live-spinner::after {
+  content: ""; position: absolute; border-radius: 50%; box-sizing: border-box;
+}
+.live-spinner::before {
+  inset: 0; border: 2px solid transparent;
+  border-top-color: var(--red); border-right-color: rgba(200, 25, 31, .45);
+  animation: liveOrbOuter 1.05s cubic-bezier(.55, .18, .45, .85) infinite;
+}
+.live-spinner::after {
+  inset: 3px; border: 2px solid transparent;
+  border-bottom-color: #F59E0B; border-left-color: rgba(245, 158, 11, .55);
+  animation: liveOrbInner .8s linear infinite reverse;
+}
+.live-spinner__core {
+  width: .3rem; height: .3rem; border-radius: 50%;
+  background: linear-gradient(135deg, #FBBF24, var(--red));
+  box-shadow: 0 0 6px rgba(245, 158, 11, .75);
+  animation: liveCoreBreath 1.4s ease-in-out infinite;
+}
+.live-card tr.is-special .live-spinner,
+.live-card tr[data-prize="G8"] .live-spinner {
+  width: 1.6rem; height: 1.6rem;
+  box-shadow: 0 0 10px rgba(245, 158, 11, .28);
 }
 .live-spinner-text { display: none; font-size: .78rem; color: var(--ink-3); font-weight: 600; }
 
-@keyframes liveSpin { to { transform: rotate(360deg); } }
+@keyframes liveOrbOuter { to { transform: rotate(360deg); } }
+@keyframes liveOrbInner { to { transform: rotate(360deg); } }
+@keyframes liveCoreBreath {
+  0%, 100% { transform: scale(.85); opacity: .7; }
+  50% { transform: scale(1.3); opacity: 1; }
+}
 
-/* Trạng thái 2: Đang quay — chữ số ngẫu nhiên chạy nhanh màu đỏ */
-.live-slot.is-spinning .live-spin-num {
-  font-size: 1.05rem; font-weight: 800; letter-spacing: .06em; color: var(--red-ink);
+/* Trạng thái 2: Đang quay — Từng viên bi số lồng cầu chạy tốc độ cao + hào quang đỏ-vàng */
+.live-slot.is-spinning {
+  padding: .18rem .35rem; border-radius: 10px;
+  background: linear-gradient(135deg, rgba(200, 25, 31, .16) 0%, rgba(245, 158, 11, .18) 100%);
+  border: 1.5px solid rgba(220, 38, 38, .65);
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, .42), inset 0 0 10px rgba(251, 191, 36, .18);
+  animation: liveSpinHalo 1.25s ease-in-out infinite;
+  overflow: hidden;
+}
+.live-slot.is-spinning::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgba(255, 255, 255, .38) 50%, transparent 70%);
+  transform: translateX(-120%);
+  animation: liveSpinSheen 1.4s ease-in-out infinite;
+}
+.live-spin-reels {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  position: relative; z-index: 1;
+}
+.live-digit-ball {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.18rem; height: 1.38rem; border-radius: 5px;
+  background: linear-gradient(180deg, #DC2626 0%, #991B1B 100%);
+  border: 1px solid rgba(253, 224, 71, .65);
+  color: #FEF9C3; font-size: .92rem; font-weight: 900; line-height: 1;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 2px 5px rgba(153, 27, 27, .35), inset 0 1px 0 rgba(255, 255, 255, .32);
+  animation: liveBallHop .36s ease-in-out infinite alternate;
+}
+.live-digit-ball:nth-child(2) { animation-delay: .06s; }
+.live-digit-ball:nth-child(3) { animation-delay: .12s; }
+.live-digit-ball:nth-child(4) { animation-delay: .18s; }
+.live-digit-ball:nth-child(5) { animation-delay: .24s; }
+.live-digit-ball:nth-child(6) { animation-delay: .30s; }
+
+.live-card tr.is-special .live-digit-ball,
+.live-card tr[data-prize="G8"] .live-digit-ball {
+  width: 1.38rem; height: 1.62rem; font-size: 1.08rem;
+  background: linear-gradient(180deg, #F59E0B 0%, #B91C1C 100%);
+  border-color: #FEF08A; color: #fff;
 }
 .live-slot.is-spinning .live-spin-reduced { display: none; font-size: .8rem; font-weight: 700; color: var(--red-ink); }
 
-/* Trạng thái 3: Số mới ra — highlight nổi bật ~3 giây */
-.live-slot.is-new {
-  background: #FEF08A; color: #7A0D11;
-  box-shadow: 0 0 0 2px var(--red);
-  animation: liveNewPop .45s ease;
+@keyframes liveSpinHalo {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .42), inset 0 0 8px rgba(251, 191, 36, .16); }
+  50% { box-shadow: 0 0 14px 2px rgba(245, 158, 11, .45), inset 0 0 12px rgba(251, 191, 36, .32); }
 }
+@keyframes liveSpinSheen {
+  0% { transform: translateX(-130%); }
+  65%, 100% { transform: translateX(130%); }
+}
+@keyframes liveBallHop {
+  0% { transform: translateY(-1.5px) scale(.97); }
+  100% { transform: translateY(1.5px) scale(1.03); }
+}
+
+/* Trạng thái 3: Số mới ra — Khóa số bật sáng + dải kim tuyến quét ngang (~3 giây) */
+.live-slot.is-new {
+  background: linear-gradient(135deg, #FEF08A 0%, #FDE047 100%);
+  color: #7A0D11;
+  box-shadow: 0 0 0 2px var(--red), 0 6px 18px rgba(200, 25, 31, .28);
+  animation: liveNewPop .52s cubic-bezier(.22, 1.3, .36, 1);
+  overflow: hidden;
+}
+.live-slot.is-new::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, .75) 50%, transparent 80%);
+  transform: translateX(-140%);
+  animation: liveRevealSweep .9s ease-out 1;
+}
+.live-slot.is-new-special {
+  background: linear-gradient(135deg, #FDE047 0%, #F59E0B 55%, #DC2626 100%);
+  color: #fff;
+  box-shadow: 0 0 0 2.5px #FEF08A, 0 0 24px rgba(245, 158, 11, .75);
+  animation: liveSpecialBurst .7s cubic-bezier(.2, 1.4, .35, 1);
+}
+.live-slot.is-new-special .n { color: #fff !important; text-shadow: 0 1px 4px rgba(122, 13, 17, .6); }
+
 @media (prefers-color-scheme: dark) {
-  .live-slot.is-new { background: rgba(250, 204, 21, .28); color: #FEF08A; }
+  .live-slot.is-new {
+    background: linear-gradient(135deg, rgba(250, 204, 21, .32) 0%, rgba(234, 88, 12, .28) 100%);
+    color: #FEF08A;
+  }
 }
 @keyframes liveNewPop {
-  0% { transform: scale(1.14); }
-  100% { transform: scale(1); }
+  0% { transform: scale(1.22) rotateX(-25deg); opacity: .65; }
+  65% { transform: scale(.96) rotateX(6deg); opacity: 1; }
+  100% { transform: scale(1) rotateX(0); opacity: 1; }
+}
+@keyframes liveSpecialBurst {
+  0% { transform: scale(1.34); box-shadow: 0 0 0 0 rgba(250, 204, 21, .95); }
+  50% { transform: scale(.98); box-shadow: 0 0 28px 6px rgba(245, 158, 11, .8); }
+  100% { transform: scale(1); box-shadow: 0 0 0 2.5px #FEF08A, 0 0 24px rgba(245, 158, 11, .75); }
+}
+@keyframes liveRevealSweep {
+  0% { transform: translateX(-140%); }
+  100% { transform: translateX(140%); }
 }
 
 /* Trạng thái 4: Giải bị đính chính — viền/nền cảnh báo cam-đỏ + nhãn nhỏ */
@@ -261,18 +411,33 @@
   border-radius: var(--radius-sm); background: var(--card); color: var(--ink-2); font-size: .85rem; line-height: 1.55;
 }
 
-/* ---------- Tôn trọng prefers-reduced-motion ---------- */
+/* ---------- Tắt hiệu ứng khi người dùng chủ động chọn "Hiệu ứng: Tắt" ---------- */
+.live-room[data-motion="off"] .live-dot--live,
+.live-room[data-motion="off"] .live-status[data-phase="LIVE"]::before,
+.live-room[data-motion="off"] .live-block.is-head,
+.live-room[data-motion="off"] .live-slot.is-spinning,
+.live-room[data-motion="off"] .live-slot.is-spinning::after,
+.live-room[data-motion="off"] .live-digit-ball,
+.live-room[data-motion="off"] .live-slot.is-new,
+.live-room[data-motion="off"] .live-slot.is-new::after,
+.live-room[data-motion="off"] .live-slot.is-new-special { animation: none !important; }
+.live-room[data-motion="off"] .live-spinner { display: none; }
+.live-room[data-motion="off"] .live-spinner-text { display: inline; }
+.live-room[data-motion="off"] .live-slot.is-spinning .live-spin-reels { display: none; }
+.live-room[data-motion="off"] .live-slot.is-spinning .live-spin-reduced { display: inline; }
+
+/* Nếu hệ điều hành bật Reduce Motion và người dùng chưa chọn bật hiệu ứng: vẫn giữ bi cầu dịu mắt, chỉ tắt rung/shimmer mạnh */
 @media (prefers-reduced-motion: reduce) {
-  .live-dot--live { animation: none; }
-  .live-spinner { display: none; }
-  .live-spinner-text { display: inline; }
-  .live-slot.is-spinning .live-spin-num { display: none; }
-  .live-slot.is-spinning .live-spin-reduced { display: inline; }
-  .live-slot.is-new { animation: none; }
+  .live-room:not([data-motion="on"]) .live-status[data-phase="LIVE"]::before,
+  .live-room:not([data-motion="on"]) .live-slot.is-spinning::after,
+  .live-room:not([data-motion="on"]) .live-digit-ball { animation: none !important; }
 }
 
 @media (max-width: 479.98px) {
   .live-tab { flex-direction: column; gap: .15rem; padding: .4rem .25rem; }
   .live-tab__label { font-size: .84rem; }
   .live-slot { min-width: 3.6rem; }
+  .live-digit-ball { width: .98rem; height: 1.2rem; font-size: .8rem; }
+  .live-card tr.is-special .live-digit-ball,
+  .live-card tr[data-prize="G8"] .live-digit-ball { width: 1.12rem; height: 1.36rem; font-size: .92rem; }
 }
