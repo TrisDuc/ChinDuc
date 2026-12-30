@@ -27,6 +27,7 @@
      r: đối tượng mb;  linked: true nếu tiêu đề là liên kết (dùng ở trang chủ) — dẫn về index.html?region=MB để miền này đứng đầu */-->
 <article th:fragment="mbCard(r, linked)" class="rcard" id="mb" th:id="${r.idAttr != null} ? ${r.idAttr} : 'mb'"
          data-region="MB" data-name="Miền Bắc"
+         th:data-draw-date="${r.dateIso}" th:data-status="${r.status}"
          th:data-check-label="${r.dateShort != null} ? |Miền Bắc · ${r.dateShort}| : null">
     <header class="rcard__head">
         <div class="rcard__heading">
@@ -115,6 +116,7 @@
 <article th:fragment="multiCard(r, code, slug, title, linked)" class="rcard"
          th:id="${r.idAttr != null} ? ${r.idAttr} : ${#strings.toLowerCase(code)}"
          th:data-region="${code}" th:data-name="${title}"
+         th:data-draw-date="${r.dateIso}" th:data-status="${r.status}"
          th:data-check-label="${r.dateShort != null} ? |${title} · ${r.dateShort}| : null">
     <header class="rcard__head">
         <div class="rcard__heading">
@@ -183,7 +185,7 @@
                 <thead>
                 <tr>
                     <th scope="col" class="corner">Giải</th>
-                    <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-name="${s.name}">
+                    <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-complete="${s.complete}" th:data-station-id="${s.slug}" th:data-name="${s.name}">
                         <span class="st-name" th:text="${s.name}">Bình Định</span>
                         <!--/* Mã đài / loại vé không hiển thị. Vẫn để trong HTML (hidden) vì print.js đọc phần sau dấu · làm mã vé khi in. */-->
                         <small class="st-code" hidden aria-hidden="true" th:if="${s.code != null}"
@@ -223,7 +225,8 @@
      Cấu trúc bảng GIỐNG HỆT multiCard (thead th[data-col], tbody tr[data-prize], td[data-col], .n[data-n], .rcard__sub, data-region,
      data-name, [data-print]) vì print.js và app.js đọc đúng các selector đó. Bảng loto mở sẵn, xếp cạnh bảng giải ở màn hình rộng. */-->
 <article th:fragment="stationCard(r)" class="rcard rcard--station" th:id="${r.idAttr}"
-         th:data-region="${r.code}" th:data-name="${r.title}" th:data-check-label="|${r.title} · ${r.dateShort}|">
+         th:data-region="${r.code}" th:data-name="${r.title}" th:data-draw-date="${r.dateIso}" th:data-status="${r.status}"
+         th:data-check-label="|${r.title} · ${r.dateShort}|">
     <header class="rcard__head">
         <div class="rcard__heading">
             <h2 class="rcard__title" th:text="|Kết quả xổ số ${r.title}|">Kết quả xổ số Cần Thơ</h2>
@@ -268,7 +271,7 @@
                 <thead>
                 <tr>
                     <th scope="col" class="corner">Giải</th>
-                    <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-name="${s.name}">
+                    <th scope="col" th:each="s, st : ${r.stations}" th:data-col="${st.index}" th:data-complete="${s.complete}" th:data-station-id="${s.slug}" th:data-name="${s.name}">
                         <span class="st-name" th:text="${s.name}">Cần Thơ</span>
                         <!--/* Mã đài / loại vé không hiển thị (xem ghi chú ở multiCard). */-->
                         <small class="st-code" hidden aria-hidden="true" th:if="${s.code != null}"

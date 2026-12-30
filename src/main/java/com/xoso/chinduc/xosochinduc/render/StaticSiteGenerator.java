@@ -281,6 +281,7 @@ public class StaticSiteGenerator {
         }
         view.put("title", station);
         view.put("idAttr", "kq-" + date.format(ISO));
+        view.put("dateIso", date.format(ISO));
         view.put("drawDateDisplay", date.format(DATE_DISPLAY));
         view.put("weekdayDisplay", weekdayName(date.getDayOfWeek()));
         view.put("dateShort", date.format(DATE_SHORT));
@@ -309,6 +310,7 @@ public class StaticSiteGenerator {
         if (view == null) {
             return null;
         }
+        view.put("dateIso", date.format(ISO));
         view.put("drawDateDisplay", date.format(DATE_DISPLAY));
         view.put("weekdayDisplay", weekdayName(date.getDayOfWeek()));
         view.put("dateShort", date.format(DATE_SHORT));

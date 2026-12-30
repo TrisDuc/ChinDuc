@@ -25,6 +25,7 @@ import com.xoso.chinduc.xosochinduc.data.LotteryResultProvider;
 import com.xoso.chinduc.xosochinduc.data.SampleResultProvider;
 import com.xoso.chinduc.xosochinduc.model.DienToanResult;
 import com.xoso.chinduc.xosochinduc.model.Prize;
+import com.xoso.chinduc.xosochinduc.data.minhngoc.PrizeCompleteness;
 import com.xoso.chinduc.xosochinduc.model.PrizeRow;
 import com.xoso.chinduc.xosochinduc.render.SiteCalendar.Region;
 import com.xoso.chinduc.xosochinduc.schedule.DienToanGame;
@@ -225,7 +226,6 @@ public class StaticSiteMinhNgocGenerator {
         checkDienToanSlugs();
         pagesWritten = 0;
         Map<String, Object> common = commonVars();
-        common.put("navLatest", navLatest(date));     // đích 3 liên kết miền trên thanh điều hướng chính (header mọi trang)
 
         renderDay(cal, date, common, scope);
         if (scope == Scope.ALL  && !archiveOnly) {
@@ -267,29 +267,6 @@ public class StaticSiteMinhNgocGenerator {
 //    }
 
     // ---------------------------------------------------------------- điều hướng chính
-
-    /**
-     * Đích của ba liên kết "Miền Bắc / Miền Trung / Miền Nam" trên thanh điều hướng chính (biến {@code navLatest} của layout.html).
-     * Mỗi miền trỏ tới trang kết quả MỚI NHẤT THỰC SỰ CÓ DỮ LIỆU: tính từ {@code reference} lùi dần (tối đa {@value #NAV_WINDOW_DAYS}
-     * ngày) tới ngày đầu tiên miền đó có kết quả — hôm nay chưa có thì hôm qua, rồi những ngày trước đó.
-     * <ul>
-     *   <li>Ngày có dữ liệu là HÔM NAY (giờ Asia/Ho_Chi_Minh): dùng đường dẫn cố định {@code xsmb|xsmt|xsmn/index.html}.</li>
-     *   <li>Ngày cũ hơn: dùng đường dẫn theo ngày (vd {@code xsmb/2026/11/30/index.html}) — trang do lần chạy của ngày đó đã sinh ra.
-     *       Không dùng đường dẫn cố định vì trang đó đã được lần chạy hôm nay ghi (có thể là trang chờ kết quả).</li>
-     *   <li>Không tìm thấy ngày nào trong cửa sổ: giữ đường dẫn cố định mặc định.</li>
-     * </ul>
-     * Luôn đủ 3 khóa mb / mt / mn (không bao giờ thiếu khóa) để template đọc được cả khi dùng OGNL lẫn SpEL.
-     * Chi phí: dữ liệu ngày {@code reference} đã nằm trong cache của provider (renderDay cũng gọi); chỉ khi miền đó chưa có kết quả
-     * mới phát sinh thêm request cho các ngày trước (tối đa 1–2 ngày trong thực tế).
-     */
-    private Map<String, Object> navLatest(LocalDate reference) {
-        LocalDate today = LocalDate.now(VN_ZONE);
-        Map<String, Object> m = new LinkedHashMap<>();
-        m.put("mb", latestPageWithData("MB", "xsmb", reference, today));
-        m.put("mt", latestPageWithData("MT", "xsmt", reference, today));
-        m.put("mn", latestPageWithData("MN", "xsmn", reference, today));
-        return m;
-    }
 
     private String latestPageWithData(String regionCode, String slug, LocalDate reference, LocalDate today) {
         String fixedLatest = slug + "/index.html";
@@ -440,6 +417,7 @@ public class StaticSiteMinhNgocGenerator {
         }
         view.put("title", station);
         view.put("idAttr", "kq-" + date.format(ISO));
+        view.put("dateIso", date.format(ISO));
         view.put("drawDateDisplay", date.format(DATE_DISPLAY));
         view.put("weekdayDisplay", weekdayName(date.getDayOfWeek()));
         view.put("dateShort", date.format(DATE_SHORT));
@@ -468,6 +446,7 @@ public class StaticSiteMinhNgocGenerator {
         if (view == null) {
             return null;
         }
+        view.put("dateIso", date.format(ISO));
         view.put("drawDateDisplay", date.format(DATE_DISPLAY));
         view.put("weekdayDisplay", weekdayName(date.getDayOfWeek()));
         view.put("dateShort", date.format(DATE_SHORT));
@@ -962,7 +941,9 @@ public class StaticSiteMinhNgocGenerator {
             return null;
         }
         List<Map<String, Object>> rows = new ArrayList<>();
+        Map<String, List<String>> byPrize = new HashMap<>();
         for (Prize p : prizes) {
+            byPrize.put(prizeCode(p.getName()), p.getNumbers());
             String name = (String) read(p, "name");
             Map<String, Object> row = new HashMap<>();
             row.put("code", prizeCode(name));
@@ -973,6 +954,7 @@ public class StaticSiteMinhNgocGenerator {
         sortByPrize(rows);
 
         Map<String, Object> view = regionHeader("MB", date);
+        if (!PrizeCompleteness.isMienBacComplete(byPrize)) view.put("status", "PENDING");
         view.put("issuer", MB_ISSUER[date.getDayOfWeek().getValue() - 1]);
         view.put("prizes", rows);
         return view;
@@ -988,6 +970,16 @@ public class StaticSiteMinhNgocGenerator {
         for (String name : stationNames) {
             Map<String, Object> st = new LinkedHashMap<>();
             st.put("name", name);
+            st.put("slug", StationCatalog.slug(name));
+            int column = stations.size();
+            Map<String, List<String>> numbers = new HashMap<>();
+            for (PrizeRow row : prizeRows) {
+                List<List<String>> cells = row.getResultsByStation();
+                if (cells != null && column < cells.size()) {
+                    numbers.put(prizeCode(row.getName()), cells.get(column));
+                }
+            }
+            st.put("complete", PrizeCompleteness.isStationComplete(numbers));
             String code = StationCatalog.code(name);
             if (code != null) {
                 st.put("code", code);
@@ -1010,6 +1002,9 @@ public class StaticSiteMinhNgocGenerator {
         sortByPrize(rows);
 
         Map<String, Object> view = regionHeader(regionCode, date);
+        if (stations.stream().allMatch(st -> Boolean.TRUE.equals(st.get("complete")))) {
+            view.put("status", "COMPLETED");
+        }
         view.put("stations", stations);
         view.put("prizeRows", rows);
         return view;
@@ -1019,6 +1014,7 @@ public class StaticSiteMinhNgocGenerator {
     private Map<String, Object> emptyStationView(Region region, String station) {
         Map<String, Object> st = new LinkedHashMap<>();
         st.put("name", station);
+        st.put("slug", StationCatalog.slug(station));
         String code = StationCatalog.code(station);
         if (code != null) {
             st.put("code", code);
@@ -1140,10 +1136,7 @@ public class StaticSiteMinhNgocGenerator {
         if (siteBaseUrl != null && !"404".equals(template) && !"cai-dat-in".equals(template)) {
             ctx.setVariable("canonicalUrl", SiteUrls.canonical(siteBaseUrl, outputDir.relativize(target).toString()));
         }
-        String html = engine.process(template, ctx);
-        if (SiteUrls.cleanUrlsEnabled()) {
-            html = SiteUrls.cleanLinks(html);      // CLEAN_URLS=true: liên kết nội bộ trỏ tới thư mục, không có index.html
-        }
+        String html = SiteUrls.publicHtml(engine.process(template, ctx), siteBaseUrl);
         write(target, html);
     }
 

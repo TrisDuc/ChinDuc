@@ -192,8 +192,13 @@
   function switchRegion(region, anchor) {
     var url = new URL(window.location.href);   // giữ nguyên trang hiện tại (kể cả trang theo ngày), chỉ đổi ?region=
     if (region) url.searchParams.set('region', region); else url.searchParams.delete('region');
+    var homeLink = document.querySelector('a[data-nav="HOME"]');
+    if (url.protocol !== 'file:' && homeLink && /\/$/.test(homeLink.getAttribute('href'))) {
+      url.pathname = url.pathname.replace(/\/index\.html$/, '/');
+    }
     if (url.href !== window.location.href) history.pushState(null, '', url.pathname + url.search + url.hash);
     sortResultsByRegion(region, anchor);
+    if (form) clearCheck();
     syncNavState();
   }
 
@@ -235,7 +240,7 @@
     if (!liveStrip) return;
     var textEl = $('[data-live-strip-text]', liveStrip);
     var linkEl = $('[data-live-strip-link]', liveStrip);
-    var baseHref = liveStrip.getAttribute('data-live-href') || 'truc-tiep/index.html';
+    var baseHref = liveStrip.getAttribute('data-live-href') || 'truc-tiep/';
 
     function vnMinutesOfDay() {
       var now = new Date();
@@ -288,7 +293,7 @@
   function columns(card) {
     var heads = $$('thead th[data-col]', card);
     if (heads.length) {
-      return heads.map(function (th, i) { return { index: i, name: th.getAttribute('data-name') || ('Đài ' + (i + 1)) }; });
+      return heads.map(function (th, i) { return { index: i, id: th.dataset.stationId, complete: th.dataset.complete, name: th.getAttribute('data-name') || ('Đài ' + (i + 1)) }; });
     }
     return [{ index: 0, name: card.getAttribute('data-name') || 'Miền Bắc' }];
   }
@@ -309,11 +314,6 @@
     });
   }
 
-  function ticketLength(card) {
-    return entries(card).reduce(function (m, e) { return Math.max(m, e.n.length); }, 0);
-  }
-
-  /* ---------- Hiển thị Đầy đủ / 2 số cuối / 3 số cuối ---------- */
   cards.forEach(function (card) {
     var buttons = $$('[data-view]', card);
     buttons.forEach(function (btn) {
@@ -425,145 +425,187 @@
   });
 
   /* ---------- Dò vé ---------- */
+  // One physical prize slot may yield both a number match and a supplementary prize.
+  function matchTicket(region, ticket, code, number, series, symbol) {
+    var north = region === 'MB';
+    if (!/^\d+$/.test(ticket) || ticket.length !== (north ? 5 : 6) || !/^\d+$/.test(number)) return [];
+    if (code !== 'DB') return ticket.endsWith(number) ? [code] : [];
+    if (number.length !== ticket.length) return [];
+    if (north) {
+      var matches = [];
+      if (number === ticket) {
+        if (!series || !series.length || !symbol || !series.some(function (s) { return s.replace(/[0-9]/g,'0').replace(/[A-Z]/g,'A') === symbol.replace(/[0-9]/g,'0').replace(/[A-Z]/g,'A'); })) matches.push('CHECK');
+        else matches.push(series.includes(symbol) ? 'DB' : 'AUX');
+      }
+      if (ticket.slice(-2) === number.slice(-2)) matches.push('KK');
+      return matches;
+    }
+    var different = 0;
+    for (var i = 0; i < ticket.length; i++) if (ticket[i] !== number[i]) different++;
+    if (!different) return ['DB'];
+    return different === 1 ? [ticket[0] === number[0] ? 'KK' : 'AUX'] : [];
+  }
+  window.xscdMatchTicket = matchTicket;
+
   var form = $('[data-check-form]');
-  if (form && cards.length) {
-    var input = $('#check-ticket');
-    var select = $('[data-check-station]');
-    var out = $('[data-check-result]');
-
-    cards.forEach(function (card, ci) {
-      var cols = columns(card);
-      var group = el('optgroup');
-      group.label = card.getAttribute('data-check-label') || card.getAttribute('data-name') || card.getAttribute('data-region');
-      if (cols.length === 1 && !$$('thead th[data-col]', card).length) {
-        var only = el('option', null, group.label);
-        only.value = ci + ':0';
-        select.appendChild(only);
-        return;
-      }
-      cols.forEach(function (c) {
-        var o = el('option', null, c.name);
-        o.value = ci + ':' + c.index;
-        group.appendChild(o);
-      });
-      select.appendChild(group);
-    });
-
-    var say = function (cls, build) {
-      out.className = 'check__result' + (cls ? ' ' + cls : '');
-      out.textContent = '';
-      build(out);
-    };
-    var clearHits = function () { $$('.n.is-hit').forEach(function (n) { n.classList.remove('is-hit'); }); };
-
-    input.addEventListener('input', function () { input.value = input.value.replace(/\D/g, ''); });
-
-    /* ---- Nút "Thử nhanh" ----
-       Dựng từ CHÍNH kết quả đang hiển thị (không có số cứng): với mỗi độ dài vé có trên trang (miền Bắc 5 số, miền Trung/Nam 6 số)
-       lấy số giải đặc biệt của thẻ đầu tiên, cộng thêm một số không trùng giải nào. Bấm nút = điền số vé, chọn "Tất cả đài" rồi
-       gửi form — tức chạy đúng thuật toán dò ở bên dưới, không có logic dò riêng. */
-    (function buildSamples() {
-      var host = $('[data-check-samples]');
-      if (!host) return;
-      var found = [];
-      var seenLen = {};
-      cards.forEach(function (card) {
-        var db = entries(card).filter(function (e) { return e.prize === 'DB' && /^\d+$/.test(e.n); })[0];
-        if (!db || seenLen[db.n.length]) return;
-        seenLen[db.n.length] = true;
-        found.push({ ticket: db.n, label: db.n + ' (ĐB ' + (card.getAttribute('data-name') || '') + ')' });
-      });
-      if (!found.length) return;
-
-      var all = [];
-      cards.forEach(function (card) { entries(card).forEach(function (e) { all.push(e.n); }); });
-      var missLen = found[0].ticket.length, miss = '', k = 0;
-      for (k = 0; k < 1000; k++) {                                       // số đầu tiên không trùng đuôi giải nào
-        var cand = String(123456 + k * 7919).slice(0, missLen);
-        while (cand.length < missLen) cand += '0';
-        if (!all.some(function (n) { return n.length <= cand.length && cand.slice(-n.length) === n; })) { miss = cand; break; }
-      }
-      if (miss) found.push({ ticket: miss, label: miss + ' (không trúng)' });
-
-      found.forEach(function (f) {
-        var b = el('button', 'sample-chip', f.label);
-        b.type = 'button';
-        b.setAttribute('data-sample', f.ticket);
-        host.appendChild(b);
-      });
-      host.hidden = false;
-      host.addEventListener('click', function (ev) {
-        var chip = ev.target.closest && ev.target.closest('[data-sample]');
-        if (!chip) return;
-        input.value = chip.getAttribute('data-sample');
-        select.value = 'all';
-        if (form.requestSubmit) form.requestSubmit();
-        else form.dispatchEvent(new Event('submit', { cancelable: true }));
-      });
-    })();
-
-    form.addEventListener('submit', function (ev) {
-      ev.preventDefault();
-      clearHits();
-      var ticket = input.value.replace(/\D/g, '');
-      var pick = select.value;
-
-      if (!ticket) {
-        say('is-error', function (o) { o.textContent = 'Hãy nhập số vé cần dò.'; });
-        input.focus();
-        return;
-      }
-
-      var lens = [];
-      var hits = [];
-      var compared = 0;
-
-      cards.forEach(function (card, ci) {
-        var len = ticketLength(card);
-        if (len && lens.indexOf(len) < 0) lens.push(len);
-        if (ticket.length !== len) return;
-        var cols = columns(card);
-        entries(card).forEach(function (e) {
-          if (pick !== 'all' && pick !== ci + ':' + e.col) return;
-          if (ticket.length >= e.n.length && ticket.slice(-e.n.length) === e.n) {
-            var col = cols.filter(function (c) { return c.index === e.col; })[0];
-            hits.push({ e: e, where: col ? col.name : '', region: card.getAttribute('data-name') });
-          }
-        });
-        compared++;
-      });
-
-      if (!compared) {
-        lens.sort();
-        say('is-error', function (o) {
-          o.textContent = 'Số vé bạn nhập có ' + ticket.length + ' chữ số, chưa khớp đài nào trên trang này. ' +
-            'Số vé cần có ' + lens.join(' hoặc ') + ' chữ số.';
-        });
-        return;
-      }
-
-      if (!hits.length) {
-        say('', function (o) {
-          o.appendChild(el('strong', null, 'Vé ' + ticket + ' chưa trúng giải nào trên bảng này.'));
-          o.appendChild(el('small', null, 'Chưa tính giải phụ đặc biệt và giải khuyến khích. Hãy đối chiếu thêm với kết quả chính thức.'));
-        });
-        return;
-      }
-
-      hits.sort(function (a, b) { return (PRIORITY[a.e.prize] || 99) - (PRIORITY[b.e.prize] || 99); });
-      hits.forEach(function (h) { h.e.el.classList.add('is-hit'); });
-
-      say('is-win', function (o) {
-        o.appendChild(el('strong', null, 'Vé ' + ticket + ' trùng ' + hits.length + ' giải:'));
-        var ul = el('ul');
-        hits.forEach(function (h) {
-          ul.appendChild(el('li', null, h.e.prizeName + ' — ' + h.where + ' (' + h.e.n + ')'));
-        });
-        o.appendChild(ul);
-        o.appendChild(el('small', null, 'Kết quả chỉ mang tính tham khảo. Hãy đối chiếu với thông tin chính thức trước khi đổi thưởng.'));
-      });
-
-      hits[0].e.el.scrollIntoView({ block: 'center', behavior: reduceMotion ? 'auto' : 'smooth' });
+  if (!form) return;
+  var input = $('#check-ticket');
+  var select = $('[data-check-station]');
+  var out = $('[data-check-result]');
+  var host = $('[data-check-samples]');
+  var symbol = $('#check-symbol');
+  // Cached pages from the previous release have no symbol field or draw attributes.
+  if (!symbol) {
+    symbol = el('input');
+    symbol.id = 'check-symbol';
+    var field = el('label', 'field', 'Ký hiệu vé miền Bắc (nếu có)');
+    field.appendChild(symbol);
+    form.insertBefore(field, form.querySelector('[type=submit]'));
+  }
+  input.removeAttribute('maxlength');
+  var draws = [], pageDate;
+  function display(date) { return date.split('-').reverse().join('/'); }
+  function normalize(value) { return value.toUpperCase().replace(/\s+/g, ''); }
+  function clearCheck() {
+    out.className = 'check__result';
+    out.textContent = '';
+    $$('.n.is-hit').forEach(function (n) { n.classList.remove('is-hit'); });
+  }
+  function scope() {
+    return draws.filter(function (d) {
+      return select.value === 'all' || select.value === d.key || (select.value === 'day' && d.date === pageDate);
     });
   }
+  function rebuild() {
+    var cal = $('[data-cal]');
+    pageDate = form.dataset.pageDate || (cal && cal.dataset.selected) || '';
+    var seen = new Set();
+    draws = [];
+    $$('#main .results > article.rcard[data-region]').forEach(function (card) {
+      var region = card.dataset.region;
+      var archived = /^kq-(\d{4}-\d{2}-\d{2})$/.exec(card.id);
+      var date = card.dataset.drawDate || (archived ? archived[1] : card.id === region.toLowerCase() ? pageDate : '');
+      if (!date || !pageDate || !['MB','MN','MT'].includes(region)) return;
+      var numbers = entries(card).filter(function (e) { return e.prize && /^\d+$/.test(e.n); });
+      var series = $$('.series__list li', card).map(function (li) { return normalize(li.textContent); }).filter(Boolean);
+      columns(card).forEach(function (col) {
+        var key = [region, col.id || col.name.normalize('NFC'), date].join('|');
+        if (seen.has(key)) return;
+        seen.add(key);
+        var list = numbers.filter(function (e) { return e.col === col.index; });
+        list.sort(function (x,y) { return PRIORITY[x.prize] - PRIORITY[y.prize]; });
+        draws.push({key:key, date:date, region:region, station:col.name, label:col.name + ' — ' + display(date),
+          len:region === 'MB' ? 5 : 6, series:series, list:list,
+          complete: list.length === (region === 'MB' ? 27 : 18) &&
+            (col.complete != null ? col.complete === 'true' :
+              card.dataset.status === 'COMPLETED' || (!card.dataset.status && !!$('.status-pill--done', card)))});
+      });
+    });
+    select.textContent = '';
+    var main = draws.filter(function (d) { return d.date === pageDate; });
+    if (main.length !== 1) select.add(new Option('Tất cả đài ngày ' + display(pageDate), 'day'));
+    draws.forEach(function (d) { select.add(new Option(d.label, d.key)); });
+    if (main.length !== draws.length) select.add(new Option('Tất cả kỳ đang hiển thị', 'all'));
+    select.value = main.length === 1 ? main[0].key : 'day';
+    updateScope();
+  }
+  function match(d, e, ticket, serial) {
+    return matchTicket(d.region, ticket, e.prize, e.n, d.series, serial);
+  }
+  function updateScope() {
+    clearCheck();
+    var chosen = scope();
+    symbol.value = '';
+    symbol.parentElement.hidden = !chosen.some(function (d) { return d.region === 'MB' && d.series.length; });
+    $$('[data-sample]', host).forEach(function (b) { b.remove(); });
+    function sample(label, value, key) {
+      var b = el('button', 'sample-chip', label);
+      b.type = 'button';
+      b.dataset.sample = value;
+      b.dataset.scope = key;
+      host.appendChild(b);
+    }
+    var regions = new Set();
+    chosen.forEach(function (d) {
+      var db = d.list.find(function (e) { return e.prize === 'DB' && e.n.length === d.len; });
+      if (!db || regions.has(d.region)) return;
+      regions.add(d.region);
+      sample('ĐB ' + d.label, db.n, d.key);
+    });
+    if (chosen.length && chosen.every(function (d) { return d.complete; })) {
+      for (var i = 0; i < 500; i++) {
+        var n = String(i).padStart(chosen[0].len, '0');
+        if (!chosen.some(function (d) { return d.list.some(function (e) { return match(d,e,n).length; }); })) {
+          sample('Không trùng số', n, select.value);
+          break;
+        }
+      }
+    }
+    host.hidden = !host.querySelector('[data-sample]');
+  }
+  host.addEventListener('click', function (event) {
+    var b = event.target.closest('[data-sample]');
+    if (!b) return;
+    select.value = b.dataset.scope;
+    input.value = b.dataset.sample;
+    updateScope();
+    form.requestSubmit();
+  });
+  select.addEventListener('change', updateScope);
+  form.addEventListener('input', clearCheck);
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    clearCheck();
+    var ticket = input.value.trim(), serial = normalize(symbol.value);
+    var selected = scope().filter(function (d) { return d.len === ticket.length; });
+    if (!scope().length) {
+      out.textContent = 'Chưa có dữ liệu cho kỳ đang xem ' + display(pageDate) + '.';
+      return;
+    }
+    if (!/^\d{5,6}$/.test(ticket) || !selected.length || (ticket.length === 5 && serial && !/^[A-Z0-9]+$/.test(serial))) {
+      out.classList.add('is-error');
+      out.textContent = 'Nhập đúng 5 chữ số cho miền Bắc hoặc 6 chữ số cho miền Trung/Nam theo đài đã chọn. Ký hiệu chỉ gồm chữ và số.';
+      return;
+    }
+    var count = 0, incomplete = false;
+    var title = el('strong');
+    out.appendChild(title);
+    selected.forEach(function (d) {
+      var group = el('ul');
+      d.list.forEach(function (e) {
+        match(d,e,ticket,serial).forEach(function (code) {
+          var name = {CHECK:'Trùng dãy số giải đặc biệt Miền Bắc', KK:'Giải khuyến khích',
+            AUX:d.region === 'MB' ? 'Giải phụ (khác ký hiệu)' : 'Giải phụ đặc biệt'}[code] || e.prizeName;
+          var item = el('li', null, d.region === 'MB' && code === 'KK'
+            ? name + ' — Trùng 2 số cuối giải đặc biệt (' + e.n.slice(-2) + ')'
+            : name + ' — Số mở thưởng: ' + e.n);
+          if (code === 'CHECK') item.appendChild(el('small', null, 'Bạn cần đối chiếu thêm ký hiệu vé với ký hiệu trúng thưởng chính thức để phân biệt giải đặc biệt và giải phụ.'));
+          group.appendChild(item);
+          e.el.classList.add('is-hit');
+          count++;
+        });
+      });
+      out.appendChild(el('div', null, 'Đài: ' + d.station + ' · Ngày mở thưởng: ' + display(d.date)));
+      if (group.children.length) {
+        out.appendChild(group);
+        if (d.date !== pageDate) out.appendChild(el('strong', null, 'Lưu ý: Kỳ ngày ' + display(d.date) + ' khác với ngày bạn đang xem.'));
+      } else if (d.complete) out.appendChild(el('small', null, 'Không trùng số trong kỳ này.'));
+      if (!d.complete) {
+        incomplete = true;
+        out.appendChild(el('small', null, d.list.length ? 'Đang cập nhật, chưa đủ kết quả.' : 'Chưa có kết quả.'));
+      }
+    });
+    title.textContent = 'Vé ' + ticket + (count ? ' · ' + count + ' kết quả đối chiếu' : incomplete ? ' · Chưa đủ dữ liệu để kết luận' : ' · Không trùng số');
+    if (count) out.appendChild(el('small', null, 'Kết quả chỉ mang tính tham khảo. Vui lòng đối chiếu với thông tin chính thức của Công ty Xổ số Kiến thiết trước khi đổi thưởng.'));
+  });
+  rebuild();
+  window.addEventListener('popstate', rebuild);
+  window.addEventListener('pageshow', function (e) { if (e.persisted) rebuild(); });
+  new MutationObserver(rebuild).observe(form, {attributes:true, attributeFilter:['data-page-date']});
+  var results = $('.results-content');
+  if (results) new MutationObserver(function (changes) {
+    if (changes.some(function (c) {
+      return c.target === results || c.target.matches('.results, article.rcard, .table-wrap, .table-wrap tbody') || c.target.closest('tr[data-prize], thead, .series') || c.type === 'attributes';
+    })) rebuild();
+  }).observe(results, {subtree:true, childList:true, attributes:true, attributeFilter:['data-station-id','data-complete','data-n','data-status','data-draw-date','data-region','data-name']});
 })();
