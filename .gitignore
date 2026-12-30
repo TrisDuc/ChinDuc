@@ -115,3 +115,7 @@ desktop.ini
 cloudfront-distribution-config.backup.json
 cloudfront-distribution-config.update.json
 cf-policy-update.json
+backfill-schedule.json
+
+/tools
+/docs
