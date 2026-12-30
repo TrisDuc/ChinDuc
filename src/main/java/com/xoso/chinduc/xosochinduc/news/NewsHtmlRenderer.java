@@ -43,7 +43,7 @@ public class NewsHtmlRenderer {
         ctx.setVariable("basePath", "../");
         ctx.setVariable("canonicalUrl", SiteUrls.canonical(baseUrl, "tin-tuc/index.html"));
         ctx.setVariable("articles", articles.stream().map(a -> a.toMap(false)).toList());
-        return engine.process("tin-tuc", ctx);
+        return SiteUrls.publicHtml(engine.process("tin-tuc", ctx), baseUrl);
     }
 
     public String renderDetailPage(NewsArticle article, List<NewsArticle> allArticles, String baseUrl, String newsApiUrl) {
@@ -72,6 +72,6 @@ public class NewsHtmlRenderer {
         meta.put("description", desc);
         ctx.setVariable("pageMeta", meta);
 
-        return engine.process("tin-tuc-chi-tiet", ctx);
+        return SiteUrls.publicHtml(engine.process("tin-tuc-chi-tiet", ctx), baseUrl);
     }
 }

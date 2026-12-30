@@ -880,7 +880,7 @@
         }
         $("pv-body").innerHTML = a.contentHtml || "<p><em>(Chưa có nội dung)</em></p>";
         if (isPublished && a.slug) {
-          $("btn-open-public").href = "/tin-tuc/" + a.slug + "/index.html";
+          $("btn-open-public").href = a.publicPath || "/tin-tuc/" + a.slug + "/";
           $("btn-open-public").hidden = false;
           $("btn-preview-to-edit").hidden = false;
         } else {

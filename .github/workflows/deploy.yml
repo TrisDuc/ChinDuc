@@ -272,7 +272,7 @@ jobs:
           # 3. Xóa cache CloudFront cho các trang HTML tĩnh vừa cập nhật
           aws cloudfront create-invalidation \
             --distribution-id "$CF_DISTRIBUTION_ID" \
-            --paths "/truc-tiep/index.html" "/cai-dat-in.html" "/404.html" \
+            --paths "/truc-tiep/" "/admin_chinduc/" "/truc-tiep/index.html" "/cai-dat-in.html" "/404.html" \
                     "/lien-he.html" "/chinh-sach-bao-mat.html" \
                     "/dieu-khoan-su-dung.html" "/admin_chinduc/index.html"
 

@@ -116,7 +116,13 @@ public class SitemapUpdater {
     private boolean updateFile(String file, List<String> keys, Set<String> changed, String lastmod) {
         for (int attempt = 1; ; attempt++) {
             Existing existing = readExisting(file);
-            Map<String, String> urls = new LinkedHashMap<>(existing.urls());
+            Map<String, String> urls = new LinkedHashMap<>();
+            existing.urls().forEach((url, modified) -> {
+                String prefix = baseUrl + "/";
+                String loc = url.startsWith(prefix) && url.endsWith("/index.html")
+                        ? SiteUrls.canonical(baseUrl, url.substring(prefix.length())) : url;
+                urls.merge(loc, modified, (x, y) -> x.compareTo(y) >= 0 ? x : y);
+            });
             for (String key : keys) {
                 String loc = SiteUrls.canonical(baseUrl, key);
                 if (changed.contains(key)) {

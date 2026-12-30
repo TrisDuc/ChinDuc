@@ -1,5 +1,7 @@
 package com.xoso.chinduc.xosochinduc.news;
 
+import com.xoso.chinduc.xosochinduc.render.SiteUrls;
+
 import java.text.Normalizer;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -53,7 +55,7 @@ public record NewsArticle(
         m.put("updatedAt", updatedAt != null ? updatedAt : "");
         m.put("createdAtDisplay", createdAtDisplay());
         m.put("updatedAtDisplay", updatedAtDisplay());
-        m.put("publicPath", "/tin-tuc/" + slug + "/index.html");
+        m.put("publicPath", "/tin-tuc/" + slug + (SiteUrls.cleanUrlsEnabled() ? "/" : "/index.html"));
         return m;
     }
 

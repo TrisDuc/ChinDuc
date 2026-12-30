@@ -103,7 +103,7 @@
     return back.length ? back[back.length - 1] : MAX;
   }
 
-  function pathFor(s) { return slug + '/' + s.replace(/-/g, '/') + '/index.html'; }
+  function pathFor(s) { return slug + '/' + s.replace(/-/g, '/') + (latestPath && latestPath.endsWith('index.html') ? '/index.html' : '/'); }
 
   function goTo(s) {
     var target = resolve(s);

@@ -14,16 +14,16 @@ public final class SiteUrls {
     }
 
     /** Liên kết {@code href="…"} trong HTML đã render (dùng để đổi "…/index.html" thành "…/" khi bật URL sạch). */
-    private static final Pattern HREF = Pattern.compile("(href=\")([^\"]*)(\")");
+    private static final Pattern HREF = Pattern.compile("((?:href|data-latest)=\")([^\"]*)(\")");
 
     /**
      * URL sạch (bỏ "index.html"): bật bằng biến môi trường {@code CLEAN_URLS=true}. CHỈ bật sau khi CloudFront đã gắn function
-     * {@code cloudfront/viewer-request.js} (rewrite thư mục → index.html), nếu không mọi liên kết thư mục sẽ lỗi 403/404.
-     * Mặc định tắt để hành vi cũ không đổi.
+     * {@code template.yaml} (rewrite thư mục → index.html), nếu không mọi liên kết thư mục sẽ lỗi 403/404.
+     * Local mặc định bật. Lambda nhận giá trị tường minh từ SAM.
      */
     public static boolean cleanUrlsEnabled() {
         String v = System.getenv("CLEAN_URLS");
-        return v != null && Boolean.parseBoolean(v.trim());
+        return v == null || Boolean.parseBoolean(v.trim());
     }
 
     /**
@@ -31,11 +31,24 @@ public final class SiteUrls {
      * ({@code ../xsmb/2026/11/19/index.html} → {@code ../xsmb/2026/11/19/}; {@code index.html?region=MN} → {@code ./?region=MN}).
      * Bỏ qua liên kết tuyệt đối tới domain khác, mailto:, tel:, javascript:, # và protocol-relative.
      */
+    public static String publicHtml(String html, String baseUrl) {
+        if (!cleanUrlsEnabled()) return html;
+        String base = normalizeBase(baseUrl);
+        return rewriteLinks(html, base);
+    }
+
     public static String cleanLinks(String html) {
+        return rewriteLinks(html, null);
+    }
+
+    private static String rewriteLinks(String html, String base) {
         Matcher m = HREF.matcher(html);
         StringBuilder sb = new StringBuilder(html.length());
         while (m.find()) {
-            m.appendReplacement(sb, Matcher.quoteReplacement(m.group(1) + cleanHref(m.group(2)) + m.group(3)));
+            String href = m.group(2);
+            String publicHref = base != null && href.startsWith(base + "/")
+                    ? base + cleanHref(href.substring(base.length())) : cleanHref(href);
+            m.appendReplacement(sb, Matcher.quoteReplacement(m.group(1) + publicHref + m.group(3)));
         }
         m.appendTail(sb);
         return sb.toString();

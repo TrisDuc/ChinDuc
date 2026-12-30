@@ -291,6 +291,7 @@ public class NewsApiHandler implements RequestHandler<Map<String, Object>, Map<S
         invalidationPaths.add("/" + listKey);
         invalidationPaths.add("/tin-tuc/");
         invalidationPaths.add("/" + detailKey);
+        invalidationPaths.add("/tin-tuc/" + target.slug() + "/");
 
         if (deleted) {
             s3.deleteObject(DeleteObjectRequest.builder().bucket(bucket).key(detailKey).build());

@@ -955,7 +955,7 @@ public class StaticSiteGenerator {
         Context ctx = new Context(Locale.forLanguageTag("vi-VN"));
         vars.forEach(ctx::setVariable);
         ctx.setVariable("basePath", basePath);
-        String html = engine.process(template, ctx);
+        String html = SiteUrls.publicHtml(engine.process(template, ctx), null);
         write(target, html);
     }
 
