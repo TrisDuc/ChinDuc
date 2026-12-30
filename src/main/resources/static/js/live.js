@@ -212,6 +212,9 @@
 
   var digitMode = 0;           // 0 = Đầy đủ, 2 = 2 số cuối, 3 = 3 số cuối
   var pollTimer = null;
+  var pendingRequest = null;
+  var confirmed = false;
+  var errorText = 'Chưa thể tải dữ liệu mở thưởng. Vui lòng thử lại.';
   var countdownTimer = null;
   var spinTimer = null;
   var demoTimer = null;
@@ -658,6 +661,9 @@
     statusBox.setAttribute('data-phase', phase);
 
     var msgMap = {
+      LOADING: 'Đang tải dữ liệu mở thưởng…',
+      ERROR: errorText,
+      CONNECTING: 'Đang cập nhật kết quả trực tiếp…',
       WAITING: '⏳ Chưa tới giờ mở thưởng ' + REGIONS[payload.region].title + ' (' + payload.drawStartTime + ') — Bảng sẽ tự động mở khi quay.',
       LIVE: '🔴 Đang tường thuật trực tiếp... Kết quả tự cập nhật không cần tải lại trang (F5)',
       VERIFYING: '🟡 Đã quay đủ giải — Đang rà soát lần cuối trước khi chốt sổ',
@@ -670,6 +676,9 @@
 
     /* Pill trên thẻ */
     var pillMap = {
+      LOADING: ['Đang tải…', 'status-pill--unknown'],
+      ERROR: ['Chưa tải được', 'status-pill--unknown'],
+      CONNECTING: ['Đang cập nhật', 'status-pill--pending'],
       WAITING: ['Đang chờ', 'status-pill--unknown'],
       LIVE: ['Đang quay trực tiếp', 'status-pill--pending'],
       VERIFYING: ['Đang rà soát', 'status-pill--pending'],
@@ -680,7 +689,7 @@
     pillEl.textContent = p[0];
     updatedEl.textContent = payload.updatedAtDisplay
       ? ('Cập nhật ' + payload.updatedAtDisplay)
-      : 'Chờ đến giờ quay';
+      : phase === 'WAITING' ? 'Chờ đến giờ quay' : '';
 
     /* Block Progress Bar */
     var total = payload.totalSlots || 1;
@@ -829,19 +838,13 @@
     }
   }
 
-  if (watchInput) {
-    watchInput.addEventListener('input', function () {
-      watchInput.value = watchInput.value.replace(/\D/g, '');
-    });
-  }
-
   if (watchForm) {
     watchForm.addEventListener('submit', function (e) {
       e.preventDefault();
       if (watchErr) watchErr.hidden = true;
-      var num = (watchInput.value || '').replace(/\D/g, '');
+      var num = watchInput.value.trim();
       var needLen = activeRegion === 'MB' ? 5 : 6;
-      if (num.length !== needLen) {
+      if (!/^\d+$/.test(num) || num.length !== needLen) {
         if (watchErr) {
           watchErr.textContent = 'Vé ' + REGIONS[activeRegion].title + ' cần nhập đủ ' + needLen + ' chữ số.';
           watchErr.hidden = false;
@@ -849,11 +852,12 @@
         watchInput.focus();
         return;
       }
-      var list = loadWatchedTickets();
+      var list = loadWatchedTickets().filter(function (t) { return t.date === vnNowParts().iso; });
       list.push({
         id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
         region: activeRegion,
         station: watchSelect ? watchSelect.value : '__ALL__',
+        date: vnNowParts().iso,
         number: num
       });
       saveWatchedTickets(list);
@@ -864,7 +868,7 @@
 
   function evaluateWatchedTickets(payload, allowNotify) {
     if (!watchList) return;
-    var tickets = loadWatchedTickets().filter(function (t) { return t.region === payload.region; });
+    var tickets = loadWatchedTickets().filter(function (t) { return t.region === payload.region && t.date === payload.date; });
     watchList.textContent = '';
     if (!tickets.length) {
       watchList.appendChild(el('li', 'muted', 'Chưa có vé nào được theo dõi cho ' + REGIONS[payload.region].title + '.'));
@@ -880,9 +884,9 @@
         Object.keys(prizes).forEach(function (code) {
           (prizes[code] || []).forEach(function (val) {
             if (!val) return;
-            if (t.number.length >= val.length && t.number.slice(-val.length) === val) {
-              hits.push({ station: st.name, prize: code, value: val });
-            }
+            window.xscdMatchTicket(payload.region, t.number, code, val).forEach(function (match) {
+              hits.push({ station: st.name, prize: match, value: val });
+            });
           });
         });
       });
@@ -894,8 +898,8 @@
 
       var stText;
       if (hits.length) {
-        stText = '🎉 TRÚNG ' + hits.map(function (h) {
-          return (PRIZE_NAMES[h.prize] || h.prize) + ' (' + h.station + ': ' + h.value + ')';
+        stText = formatIsoToDisplay(payload.date) + ' · Đối chiếu tham khảo: ' + hits.map(function (h) {
+          return ({CHECK:'Trùng dãy đặc biệt, cần kiểm tra ký hiệu chính thức', AUX:'Giải phụ đặc biệt', KK:'Giải khuyến khích'}[h.prize] || PRIZE_NAMES[h.prize] || h.prize) + ' (' + h.station + ': ' + h.value + ')';
         }).join(', ');
         hits.forEach(function (h) {
           var wKey = t.id + '|' + h.station + '|' + h.prize + '|' + h.value;
@@ -905,7 +909,7 @@
           }
         });
       } else {
-        stText = payload.phase === 'FINALIZED' ? 'Chưa trúng giải nào' : 'Đang chờ đối chiếu...';
+        stText = formatIsoToDisplay(payload.date) + ' · ' + (payload.phase === 'FINALIZED' ? 'Không trùng số' : 'Đang chờ đối chiếu...');
       }
       left.appendChild(el('span', 'live-watch__status', stText));
       li.appendChild(left);
@@ -958,30 +962,73 @@
     pollTimer = setTimeout(fetchCurrentRegion, delayMs);
   }
 
-  function fetchCurrentRegion() {
-    if (DEMO_MODE) return;
-    var region = activeRegion;
-    // URL SẠCH tuyệt đối — không nối ?t=Date.now(), không cache:'no-store' để giữ CloudFront Edge cache hit!
-    var url = BASE_PATH + REGIONS[region].json;
+  function validSlots(data, region) {
+    if (!Array.isArray(data.stations) || !data.stations.length) return false;
+    var specs = region === 'MB' ? SPECS.MB : SPECS.MULTI;
+    var filled = 0, total = 0;
+    var names = new Set();
+    for (var st of data.stations) {
+      if (!st || !st.name || !st.prizes || names.has(st.name)) return false;
+      names.add(st.name);
+      for (var sp of specs) {
+        total += sp.count;
+        var values = st.prizes[sp.code] || [];
+        if (!Array.isArray(values) || values.length > sp.count) return false;
+        for (var n of values) {
+          if (n == null || n === '') continue;
+          if (typeof n !== 'string' || n.length !== sp.len || !/^\d+$/.test(n)) return false;
+          filled++;
+        }
+      }
+    }
+    return total === data.totalSlots && filled === data.filledSlots &&
+      (data.phase !== 'FINALIZED' || filled === total);
+  }
 
-    fetch(url, { headers: { Accept: 'application/json' } })
-      .then(function (resp) {
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        return resp.json();
-      })
-      .then(function (data) {
-        if (region !== activeRegion) return; // người dùng vừa chuyển tab
-        if (!data || !data.stations) return;
-        patchBoard(data, true);
-        decideNextPoll(data);
-      })
-      .catch(function () {
-        if (region !== activeRegion) return;
-        // File live/{region}.json chưa có trên S3 (trước giờ quay / local): giữ skeleton WAITING và quyết định theo đồng hồ VN
-        var fallback = currentPayload && currentPayload.region === region ? currentPayload : buildSkeletonPayload(region);
-        patchBoard(fallback, false);
-        decideNextPoll(fallback);
-      });
+  function fetchCurrentRegion() {
+    if (DEMO_MODE || pendingRequest || document.hidden) return;
+    stopPolling();
+    var region = activeRegion;
+    var today = vnNowParts().iso;
+    var request = pendingRequest = new AbortController();
+    var timeout = setTimeout(function () { request.abort(); }, 15000);
+    fetch(BASE_PATH + REGIONS[region].json, {
+      headers: { Accept: 'application/json' }, signal: request.signal
+    }).then(function (resp) {
+      if (resp.status === 404) return undefined;
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.json();
+    }).then(function (data) {
+      if (pendingRequest !== request || today !== vnNowParts().iso) return;
+      var before = secondsUntilDraw(region, vnNowParts()) > 0;
+      if ((data === undefined || (data && data.region === region && /^\d{4}-\d\d-\d\d$/.test(data.date) && data.date < today)) && before && !confirmed) {
+        data = buildSkeletonPayload(region);
+      }
+      if (!data || data.region !== region || data.date !== today ||
+          !validSlots(data, region) ||
+          !['WAITING','LIVE','VERIFYING','FINALIZED'].includes(data.phase)) {
+        throw new Error('Invalid draw');
+      }
+      if (confirmed && ((data.revision || 0) < (currentPayload.revision || 0) ||
+          (data.phase === 'WAITING' && currentPayload.filledSlots))) throw new Error('Old revision');
+      if (data.phase === 'WAITING' && !before) data.phase = 'CONNECTING';
+      patchBoard(data, true);
+      confirmed = true;
+      decideNextPoll(data);
+    }).catch(function () {
+      if (pendingRequest !== request || today !== vnNowParts().iso) return;
+      if (confirmed && (currentPayload.filledSlots || currentPayload.phase === 'LIVE')) {
+        statusMeta.textContent = 'Chưa cập nhật được. Đang giữ kết quả gần nhất.';
+      } else {
+        currentPayload.phase = 'ERROR';
+        renderStatusAndProgress(currentPayload);
+      }
+      var left = secondsUntilDraw(region, vnNowParts());
+      scheduleNextPoll(left > PRE_DRAW_STOP_POLL_SEC ? (left - PRE_DRAW_POLL_LEAD_SEC) * 1000 : left < -3600 ? 60000 : POLL_MS);
+    }).finally(function () {
+      clearTimeout(timeout);
+      if (pendingRequest === request) pendingRequest = null;
+    });
   }
 
   function decideNextPoll(data) {
@@ -1001,9 +1048,7 @@
     if (secLeft > PRE_DRAW_STOP_POLL_SEC) {
       return;
     }
-    if (secLeft >= -3600) {
-      scheduleNextPoll(POLL_MS);
-    }
+    scheduleNextPoll(secLeft >= -3600 ? POLL_MS : 60000);
   }
 
   /* ---------- Đồng hồ VN & Countdown mỗi 1 giây ---------- */
@@ -1013,6 +1058,10 @@
       clockEl.textContent = weekdayLabel(vn.dow) + ', ' + vn.displayDate + ' · ' + vn.hms + ' (giờ VN)';
     }
 
+    if (!DEMO_MODE && currentPayload && currentPayload.date !== vn.iso) {
+      tabPhases = {};
+      selectRegion(activeRegion, false);
+    }
     /* Cập nhật chấm trạng thái nhanh theo khung giờ cho các tab chưa mở */
     ['MN', 'MT', 'MB'].forEach(function (r) {
       if (r === activeRegion || tabPhases[r] === 'FINALIZED' || tabPhases[r] === 'VERIFYING') return;
@@ -1021,7 +1070,7 @@
       var start = cfg.startHour * 60 + cfg.startMin;
       var end = cfg.endHour * 60 + cfg.endMin;
       if (m >= start && m <= end) updateTabDot(r, 'LIVE');
-      else if (m > end) updateTabDot(r, 'FINALIZED');
+      else if (m > end) updateTabDot(r, 'UNKNOWN');
       else updateTabDot(r, 'WAITING');
     });
 
@@ -1038,6 +1087,8 @@
           fetchCurrentRegion();
         }
       } else {
+        currentPayload.phase = 'CONNECTING';
+        renderStatusAndProgress(currentPayload);
         if (countdownLabel) countdownLabel.textContent = 'Đã đến giờ mở thưởng ' + REGIONS[activeRegion].title;
         countdownEl.textContent = 'Đang kết nối trường quay...';
         if (!pollTimer && !document.hidden) {
@@ -1057,6 +1108,9 @@
   /* ---------- Chuyển tab miền ---------- */
   function selectRegion(region, pushUrl) {
     if (!REGIONS[region]) return;
+    if (pendingRequest) pendingRequest.abort();
+    pendingRequest = null;
+    confirmed = false;
     activeRegion = region;
     stopPolling();
     if (demoTimer) { clearInterval(demoTimer); demoTimer = null; }
@@ -1074,10 +1128,15 @@
     if (pushUrl && window.history && history.replaceState && window.URL) {
       var url = new URL(window.location.href);
       url.searchParams.set('region', region);
+      var homeLink = document.querySelector('a[data-nav="HOME"]');
+      if (url.protocol !== 'file:' && homeLink && /\/$/.test(homeLink.getAttribute('href'))) {
+        url.pathname = url.pathname.replace(/\/index\.html$/, '/');
+      }
       history.replaceState(null, '', url.pathname + url.search + url.hash);
     }
 
     var skel = buildSkeletonPayload(region);
+    if (!DEMO_MODE) skel.phase = 'LOADING';
     patchBoard(skel, false);
 
     if (DEMO_MODE) {
@@ -1094,11 +1153,22 @@
     });
   });
 
+  window.addEventListener('online', function () {
+    if (!DEMO_MODE && (!currentPayload || currentPayload.phase !== 'FINALIZED')) fetchCurrentRegion();
+  });
+  window.addEventListener('popstate', function () {
+    var r = (new URLSearchParams(location.search).get('region') || '').toUpperCase();
+    if (!REGIONS[r]) r = defaultRegionByVnTime(vnNowParts());
+    if (r !== activeRegion) selectRegion(r, false);
+  });
+
   /* ---------- visibilitychange: tạm dừng khi ẩn tab, fetch ngay khi quay lại ---------- */
   document.addEventListener('visibilitychange', function () {
     if (DEMO_MODE) return;
     if (document.hidden) {
       stopPolling();
+    } else if (currentPayload && currentPayload.date !== vnNowParts().iso) {
+      selectRegion(activeRegion, false);
     } else if (!currentPayload || currentPayload.phase !== 'FINALIZED') {
       fetchCurrentRegion();
     }

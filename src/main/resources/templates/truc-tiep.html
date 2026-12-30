@@ -82,24 +82,24 @@
     </section>
 
     <!--/* Dải trạng thái 4 pha + Thanh tiến độ dạng dãy ô vuông */-->
-    <section class="live-status" data-live-status data-phase="WAITING" aria-live="polite">
+    <section class="live-status" data-live-status data-phase="LOADING" aria-live="polite">
         <div class="live-status__main">
             <p class="live-status__msg" data-live-status-msg>
-                Đang chuẩn bị bảng tường thuật trực tiếp...
+                Đang tải dữ liệu mở thưởng…
             </p>
             <p class="live-status__meta" data-live-status-meta></p>
         </div>
         <div class="live-progress" data-live-progress>
             <div class="live-progress__head">
                 <span class="live-progress__label">Tiến độ mở thưởng</span>
-                <strong class="live-progress__count" data-live-count>0 / 54 lô</strong>
+                <strong class="live-progress__count" data-live-count>…</strong>
             </div>
             <div class="live-blocks" data-live-blocks role="progressbar" aria-valuemin="0" aria-valuemax="54" aria-valuenow="0" aria-label="Tiến độ các lô đã quay"></div>
         </div>
     </section>
 
     <!--/* Thông báo chờ giờ quay + danh sách đài hôm nay (có sẵn HTML tĩnh cho SEO & 22h ngoài giờ quay) */-->
-    <section class="live-waiting-card" data-live-waiting-card>
+    <section class="live-waiting-card" data-live-waiting-card hidden>
         <div class="live-countdown" data-live-countdown-box>
             <span class="live-countdown__label" data-live-countdown-label>Đếm ngược tới giờ mở thưởng</span>
             <strong class="live-countdown__time" data-live-countdown>--:--:--</strong>
@@ -122,8 +122,8 @@
                 <p class="rcard__sub" data-live-card-sub th:text="${weekdayDisplay} + ', ' + ${drawDateDisplay}">Thứ Bảy, 26/12/2026</p>
             </div>
             <div class="rcard__state">
-                <span class="status-pill status-pill--pending" data-live-pill>Đang chờ</span>
-                <p class="rcard__updated" data-live-updated>Chưa có cập nhật</p>
+                <span class="status-pill status-pill--pending" data-live-pill>Đang tải…</span>
+                <p class="rcard__updated" data-live-updated></p>
             </div>
         </header>
 
@@ -190,7 +190,7 @@
                 <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m21 21-4.35-4.35" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
                 Dò vé trực tiếp (tự báo khi trúng)
             </h2>
-            <p class="live-watch__sub">Nhập sẵn các tờ vé của bạn — hệ thống tự đối chiếu mỗi khi ra giải mới (lưu trên trình duyệt này).</p>
+            <p class="live-watch__sub">Vé lưu trên trình duyệt theo ngày và miền. Kết quả chỉ để tham khảo, cần đối chiếu với công ty phát hành trước khi đổi thưởng.</p>
         </header>
         <div class="live-watch__body">
             <form class="live-watch__form" data-watch-form novalidate="novalidate">
@@ -201,7 +201,7 @@
                 <div class="field">
                     <label for="watch-number">Số vé (5 hoặc 6 chữ số)</label>
                     <input id="watch-number" name="number" type="text" inputmode="numeric" autocomplete="off"
-                           pattern="[0-9]*" maxlength="6" placeholder="VD: 123456" data-watch-number/>
+                           pattern="[0-9]*" placeholder="VD: 123456" data-watch-number/>
                 </div>
                 <button type="submit" class="btn">Thêm vé theo dõi</button>
             </form>
