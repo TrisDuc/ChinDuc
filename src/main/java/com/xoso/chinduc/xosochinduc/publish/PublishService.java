@@ -195,8 +195,7 @@ public class PublishService {
                 validateMainPage(out.resolve(task.pathPrefix() + "/index.html"), date);
             }
 
-            SiteS3Publisher.UploadResult uploaded = s3.publish(out, key -> key.startsWith("ngay/") ? everythingDone
-                    : key.startsWith(task.pathPrefix() + "/") && regionDone);
+            SiteS3Publisher.UploadResult uploaded = s3.publish(out, key -> pageComplete(key, task, regionDone, everythingDone));
             afterUpload(options, uploaded);
 
             if (added.isEmpty()) {
@@ -275,8 +274,7 @@ public class PublishService {
             validateMainPage(out.resolve("index.html"), date);
             validateMainPage(out.resolve(task.pathPrefix() + "/index.html"), date);
 
-            SiteS3Publisher.UploadResult uploaded = s3.publish(out, key -> key.startsWith("ngay/") ? everythingDone
-                    : key.startsWith(task.pathPrefix() + "/") && regionDone);
+            SiteS3Publisher.UploadResult uploaded = s3.publish(out, key -> pageComplete(key, task, regionDone, everythingDone));
             afterUpload(RunOptions.SCHEDULED, uploaded);
 
             try {
@@ -326,6 +324,13 @@ public class PublishService {
             throw new UncheckedIOException("Sinh HTML thất bại cho " + task + " " + date, e);
         }
         return out;
+    }
+
+    static boolean pageComplete(String key, PublishTask task, boolean regionDone, boolean everythingDone) {
+        if (key.equals("index.html") || key.startsWith("ngay/")) {
+            return everythingDone;
+        }
+        return regionDone && key.startsWith(task.pathPrefix() + "/");
     }
 
     /** Sau upload: khôi phục ads.txt, cập nhật sitemap (lỗi chỉ cảnh báo) và xoá cache CloudFront của trang đã đổi. */

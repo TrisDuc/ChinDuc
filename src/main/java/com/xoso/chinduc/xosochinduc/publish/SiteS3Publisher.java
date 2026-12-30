@@ -37,6 +37,19 @@ public class SiteS3Publisher {
 
     private static final Logger log = LoggerFactory.getLogger(SiteS3Publisher.class);
 
+    // URL mới nhất được dùng lại mỗi kỳ nên trình duyệt phải xác thực lại với CDN.
+    private static final String LATEST_CACHE = "public, max-age=0, s-maxage=86400, must-revalidate";
+
+    String cacheFor(String key, boolean complete) {
+        if (!complete) return shortCacheControl;
+        if (isArchive(key)) return longCacheControl;
+        return key.endsWith("index.html") ? LATEST_CACHE : shortCacheControl;
+    }
+
+    boolean needsInvalidation(String previous) {
+        return !Objects.equals(previous, shortCacheControl);
+    }
+
     /** Trang lưu theo ngày, ví dụ xsmn/2026/11/09/index.html. Các trang còn lại là trang "mới nhất". */
     private static final Pattern ARCHIVE_KEY = Pattern.compile(".*\\d{4}/\\d{2}/\\d{2}/index\\.html$");
 
@@ -45,7 +58,7 @@ public class SiteS3Publisher {
      *
      * @param keys             mọi S3 key của lần sinh này (đã có mặt trên S3 với đúng nội dung)
      * @param changed          các key có NỘI DUNG mới hoặc mới tạo (dùng cho lastmod của sitemap)
-     * @param overwrittenFinal các key đổi nội dung trong khi bản cũ có Cache-Control dài — cần invalidate CloudFront
+     * @param overwrittenFinal các key đổi nội dung hoặc chính sách cache khi bản cũ có TTL dài
      */
     public record UploadResult(List<String> keys, List<String> changed, List<String> overwrittenFinal) {
     }
@@ -57,7 +70,7 @@ public class SiteS3Publisher {
 
     /**
      * @param shortCacheControl cho trang còn đang được cập nhật (CloudFront giữ rất ngắn nên người dùng tải lại là thấy bản mới)
-     * @param longCacheControl  cho trang theo ngày đã hoàn tất (không còn thay đổi)
+     * @param longCacheControl  cho trang theo ngày đã hoàn tất
      */
     public SiteS3Publisher(S3Client s3, String bucket, String shortCacheControl, String longCacheControl) {
         this.s3 = s3;
@@ -115,8 +128,7 @@ public class SiteS3Publisher {
      * Upload mọi file dưới {@code root}. Trang theo ngày được upload TRƯỚC, trang "mới nhất" sau cùng.
      * Ném exception nếu bất kỳ upload hoặc bước xác nhận nào thất bại (caller sẽ không ghi trạng thái publish).
      *
-     * @param finalPage cho biết một trang theo ngày (key) đã hoàn tất, được dùng Cache-Control dài; trang chưa hoàn tất và
-     *                  mọi trang "mới nhất" dùng Cache-Control ngắn
+     * @param finalPage xác định trang đã đủ kết quả để cache theo loại URL
      */
     public UploadResult publish(Path root, Predicate<String> finalPage) {
         List<Path> files;
@@ -136,14 +148,14 @@ public class SiteS3Publisher {
         int written = 0;
         for (Path file : files) {
             String key = keyOf(root, file);
-            String cacheControl = isArchive(key) && finalPage.test(key) ? longCacheControl : shortCacheControl;
+            String cacheControl = cacheFor(key, finalPage.test(key));
             Outcome outcome = uploadIfNeeded(file, key, cacheControl);
             keys.add(key);
             if (outcome.bodyChanged()) {
                 changed.add(key);
-                if (outcome.previousWasLongCached()) {
-                    overwrittenFinal.add(key);
-                }
+            }
+            if (outcome.previousWasLongCached()) {
+                overwrittenFinal.add(key);
             }
             if (outcome.written()) {
                 written++;
@@ -167,12 +179,12 @@ public class SiteS3Publisher {
         boolean sameBody = head != null && head.contentLength() != null && head.contentLength() == bytes.length
                 && md5Hex(bytes).equalsIgnoreCase(stripQuotes(head.eTag()));
         boolean sameCache = head != null && Objects.equals(head.cacheControl(), cacheControl);
-        boolean previousWasLong = head != null && !Objects.equals(head.cacheControl(), shortCacheControl);
+        boolean previousWasLong = head != null && needsInvalidation(head.cacheControl());
         if (sameBody && sameCache) {
             return new Outcome(false, false, false);                // giống hệt: khỏi ghi lại
         }
         upload(bytes, key, cacheControl);
-        return new Outcome(true, !sameBody, !sameBody && previousWasLong);
+        return new Outcome(true, !sameBody, previousWasLong);
     }
 
     private HeadObjectResponse headOrNull(String key) {
