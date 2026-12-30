@@ -65,7 +65,7 @@ Parameters:
     Type: String
     Default: DISABLED
     AllowedValues: [ENABLED, DISABLED]
-    Description: Bat/tat lich backfill lich su (00:00-06:00 moi 10 phut, lui dan tu hom qua). Chay thu thu cong truoc roi moi ENABLED.
+    Description: Bat/tat lich backfill lich su (00:00-06:00 moi 2 phut, lui dan tu hom qua). Chay thu thu cong truoc roi moi ENABLED.
   BackfillMinDate:
     Type: String
     Default: '2025-01-01'
@@ -470,12 +470,12 @@ Resources:
             RetryPolicy:
               MaximumRetryAttempts: 0
 
-  # ---------------------------------------------------------------- Lambda Backfill Lich Su (00:00-06:00, moi 10 phut)
+  # ---------------------------------------------------------------- Lambda Backfill Lich Su (00:00-06:00, moi 2 phut)
   BackfillFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: !Sub '${AWS::StackName}-backfill'
-      Description: Backfill tung ngay lich su, lui dan tu hom qua trong khung 00:00-06:00 (moi 10 phut 1 ngay)
+      Description: Backfill tung ngay lich su, lui dan tu hom qua trong khung 00:00-06:00 (moi 2 phut 1 ngay)
       CodeUri: target/xosochinduc-lambda.zip
       Handler: com.xoso.chinduc.xosochinduc.publish.BackfillPublishHandler::handleRequest
       Runtime: java21
@@ -518,7 +518,7 @@ Resources:
         BackfillSchedule:
           Type: ScheduleV2
           Properties:
-            ScheduleExpression: 'cron(0/10 0-5 * * ? *)'
+            ScheduleExpression: 'cron(0/2 0-5 * * ? *)'
             ScheduleExpressionTimezone: Asia/Ho_Chi_Minh
             State: !Ref BackfillScheduleState
             Input: '{}'

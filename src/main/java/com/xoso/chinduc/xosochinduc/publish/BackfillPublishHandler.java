@@ -13,7 +13,7 @@ import java.util.Map;
 import java.util.function.LongSupplier;
 
 /**
- * Lambda backfill lịch sử. Mặc định mỗi lần chạy (EventBridge, ví dụ mỗi 10 phút trong khung 00:00–06:00 giờ Việt Nam) xử lý
+ * Lambda backfill lịch sử. Mặc định mỗi lần chạy (EventBridge, mỗi 2 phút trong khung 00:00–06:00 giờ Việt Nam) xử lý
  * {@code BACKFILL_DAYS_PER_RUN} ngày (mặc định 1) theo con trỏ {@code _state/backfill-cursor.txt}, lùi dần từ hôm qua tới
  * {@code BACKFILL_MIN_DATE} (mặc định 2008-01-01). Logic dữ liệu theo từng đài nằm trong {@link BackfillService}/{@link PublishService}.
  *
