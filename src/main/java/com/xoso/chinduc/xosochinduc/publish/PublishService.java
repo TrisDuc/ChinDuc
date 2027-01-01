@@ -109,7 +109,16 @@ public class PublishService {
     }
 
     public String run(PublishTask task, LocalDate date, RunOptions options) {
+        return run(task, date, options, false);
+    }
+
+    String runBackfill(PublishTask task, LocalDate date) {
+        return run(task, date, new RunOptions(false, true, false), true);
+    }
+
+    private String run(PublishTask task, LocalDate date, RunOptions options, boolean backfill) {
         LocalDate today = todayInVietnam();
+        if (backfill && !date.isBefore(today)) return "REJECTED_NOT_PAST";
         log.info("Kiểm tra {} ngày {} ({})", task, date, options);
 
         if (date.isAfter(today)) {
@@ -168,7 +177,7 @@ public class PublishService {
                             : merged.merge(task.region(), station, fromApi));
                 }
                 int errors = remote.getErrorCount();
-                if (errors > reportedErrors) {
+                if (!backfill && errors > reportedErrors) {
                     Metrics.count("ApiError", task.name(), errors - reportedErrors);
                     reportedErrors = errors;
                 }
@@ -196,7 +205,10 @@ public class PublishService {
             }
 
             SiteS3Publisher.UploadResult uploaded = s3.publish(out, key -> pageComplete(key, task, regionDone, everythingDone));
-            afterUpload(options, uploaded);
+            // Không sửa sitemap, robots.txt, ads.txt hoặc invalidation khi chạy lịch sử.
+            if (!backfill) {
+                afterUpload(options, uploaded);
+            }
 
             if (added.isEmpty()) {
                 // Lần chạy khác đã lưu cùng dữ liệu; ta chỉ dựng lại HTML từ trạng thái mới nhất để không để lại bản cũ.
@@ -214,7 +226,7 @@ public class PublishService {
                         task, date, attempt, MAX_ATTEMPTS);
                 continue;
             }
-            Metrics.count("PublishedPrizes", task.name(), added.size());
+            if (!backfill) Metrics.count("PublishedPrizes", task.name(), added.size());
             log.info("{} {}: đã publish {} giải mới {}{}", task, date, added.size(), added,
                     regionDone ? " — miền đã hoàn tất" : "");
             return "PUBLISHED:" + String.join(",", added) + (regionDone ? ":REGION_COMPLETE" : "");

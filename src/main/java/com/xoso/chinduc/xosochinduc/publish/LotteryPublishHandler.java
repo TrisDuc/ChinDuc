@@ -92,6 +92,16 @@ public class LotteryPublishHandler implements RequestHandler<Map<String, Object>
                         .region(Region.AWS_GLOBAL)
                         .httpClientBuilder(UrlConnectionHttpClient.builder())
                         .build(), config.cloudFrontDistributionId(), SiteUrls.cleanUrlsEnabled());
+        return buildService(config, s3, sitemap, invalidator);
+    }
+
+    // Backfill must not construct CloudFront or sitemap clients, even with legacy environment variables.
+    static PublishService buildArchiveService(PublishConfig config, S3Client s3) {
+        return buildService(config, s3, null, null);
+    }
+
+    private static PublishService buildService(PublishConfig config, S3Client s3,
+                                               SitemapUpdater sitemap, CloudFrontInvalidator invalidator) {
         int attempts = config.apiMaxAttempts();
         return new PublishService(config,
                 new SiteS3Publisher(s3, config.bucket(), config.shortCacheControl(), config.longCacheControl()),

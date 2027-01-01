@@ -16,8 +16,8 @@ import java.util.function.LongSupplier;
  * lặp hay ghi đè dữ liệu đã đủ. Backfill CHỈ ghi trang theo ngày, không bao giờ ghi đè trang "mới nhất".
  *
  * <p>Ngày nào API lỗi (không phải "chưa có kết quả") được thử lại ở lần chạy sau, tối đa {@link #MAX_DAY_FAILURES} lần rồi mới
- * bỏ qua và ghi metric {@code BackfillIncompleteDay}. Ngày mà lịch hiện tại không khớp thực tế (đài khác thời xưa) sẽ không bao giờ
- * "đủ": được ghi log + metric và con trỏ vẫn đi tiếp, không kẹt.
+ * bỏ qua và ghi cảnh báo. Ngày mà lịch hiện tại không khớp thực tế (đài khác thời xưa) sẽ không bao giờ
+ * "đủ": được ghi log và con trỏ vẫn đi tiếp, không kẹt.
  */
 public class BackfillService {
 
@@ -28,8 +28,6 @@ public class BackfillService {
     static final int MAX_DAY_FAILURES = 3;
     /** Không bắt đầu một ngày mới khi Lambda còn ít hơn ngần này thời gian. */
     static final long MIN_REMAINING_MILLIS = 90_000;
-
-    private static final PublishService.RunOptions BACKFILL = new PublishService.RunOptions(false, true, false);
 
     /** Kết quả của một ngày. */
     record DayResult(String summary, boolean apiError, boolean incomplete) {
@@ -75,10 +73,7 @@ public class BackfillService {
                 break;
             }
             if (day.apiError() || day.incomplete()) {
-                Metrics.count("BackfillIncompleteDay", "BACKFILL", 1);
                 log.warn("Backfill {}: KHÔNG đủ dữ liệu ({}) — bỏ qua và đi tiếp.", next, day.summary());
-            } else {
-                Metrics.count("BackfillDaysDone", "BACKFILL", 1);
             }
             next = next.minusDays(1);
             failures = 0;
@@ -110,7 +105,7 @@ public class BackfillService {
         boolean apiError = false;
         boolean incomplete = false;
         for (PublishTask task : ORDER) {
-            String result = publish.run(task, date, BACKFILL);
+            String result = publish.runBackfill(task, date);
             sb.append(task.name().charAt(0)).append(':').append(shorten(result)).append(' ');
             if (result.startsWith("API_ERROR")) {
                 apiError = true;

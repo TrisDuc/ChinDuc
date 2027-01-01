@@ -493,7 +493,6 @@ Resources:
           BACKFILL_DAYS_PER_RUN: '1'
           CACHE_CONTROL_SHORT: 'no-cache, max-age=0, must-revalidate'
           CACHE_CONTROL_LONG: 'public, max-age=3600, s-maxage=86400'
-          CF_DISTRIBUTION_ID: !Ref SiteDistribution
           MINHNGOC_MAX_ATTEMPTS: '2'
           NO_DRAW_DATES: !Ref NoDrawDates
           CLEAN_URLS: !Ref CleanUrls
@@ -505,15 +504,21 @@ Resources:
               Action:
                 - s3:PutObject
                 - s3:GetObject
-              Resource: !Sub '${SiteBucket.Arn}/*'
-            - Sid: ListBucketForSitemap
+              Resource:
+                - !Sub '${SiteBucket.Arn}/_state/backfill-cursor.txt'
+                - !Sub '${SiteBucket.Arn}/_state/????-??-??.txt'
+                - !Sub '${SiteBucket.Arn}/ngay/????/??/??/index.html'
+                - !Sub '${SiteBucket.Arn}/xsmb/????/??/??/index.html'
+                - !Sub '${SiteBucket.Arn}/xsmt/????/??/??/index.html'
+                - !Sub '${SiteBucket.Arn}/xsmn/????/??/??/index.html'
+                - !Sub '${SiteBucket.Arn}/xsmt/*/????/??/??/index.html'
+                - !Sub '${SiteBucket.Arn}/xsmn/*/????/??/??/index.html'
+                - !Sub '${SiteBucket.Arn}/dien-toan/*/????/??/??/index.html'
+            # S3 returns 404 instead of 403 for missing state/pages when ListBucket is allowed.
+            - Sid: DetectMissingBackfillObjects
               Effect: Allow
               Action: s3:ListBucket
               Resource: !GetAtt SiteBucket.Arn
-            - Sid: InvalidateSiteCache
-              Effect: Allow
-              Action: cloudfront:CreateInvalidation
-              Resource: !Sub 'arn:${AWS::Partition}:cloudfront::${AWS::AccountId}:distribution/${SiteDistribution}'
       Events:
         BackfillSchedule:
           Type: ScheduleV2

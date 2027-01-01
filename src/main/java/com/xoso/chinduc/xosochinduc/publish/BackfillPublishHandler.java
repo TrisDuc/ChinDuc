@@ -37,7 +37,7 @@ public class BackfillPublishHandler implements RequestHandler<Map<String, Object
     public BackfillPublishHandler() {
         PublishConfig config = PublishConfig.fromEnv();
         S3Client s3 = LotteryPublishHandler.newS3Client();
-        PublishService publish = LotteryPublishHandler.buildService(config, s3);
+        PublishService publish = LotteryPublishHandler.buildArchiveService(config, s3);
         LocalDate minDate = parseDate(System.getenv("BACKFILL_MIN_DATE"), DEFAULT_MIN_DATE);
         int daysPerRun = parseInt(System.getenv("BACKFILL_DAYS_PER_RUN"), 1);
         this.service = new BackfillService(publish, new BackfillCursor(s3, config.bucket()), minDate, daysPerRun);
